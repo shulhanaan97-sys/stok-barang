@@ -8,6 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3fb8'/%3E%3Cpath d='M7 12l9-5 9 5v9l-9 5-9-5zM7 12l9 5 9-5M16 17v9' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -217,7 +219,7 @@ const simpanan = {
 };
 const KATEGORI = ["Aksesoris", "Kain", "Benang", "Kemasan", "Lainnya"], SATUAN = ["pcs", "lusin", "gross", "set", "meter", "yard", "roll", "cones", "kg", "pack", "box"];
 
-const S = { token: simpanan.ambil("token"), akun: null, barang: [], peta: {}, hariIni: "", awal: null, draf: {}, rentang: null, lap: null, lapTab: "mutasi", tglK: "" };
+const S = { token: simpanan.ambil("token"), akun: null, barang: [], peta: {}, hariIni: "", awal: null, draf: {}, rentang: null, lap: null, lapTab: "mutasi", tglK: "", simpan: {}, era: 0, awalPada: 0 };
 let sibuk = 0, waktuPesan, nomorTampil = 0;
 
 function pesan(t, salah) {
@@ -226,7 +228,10 @@ function pesan(t, salah) {
 }
 class Galat extends Error { constructor(p, kode) { super(p); this.kode = kode; } }
 
+const SEGAR = 20000; // data lebih muda dari ini tidak diminta ulang
+const menulis = a => /^(simpan|ubah|hapus|terima|impor)/.test(a);
 async function api(aksi, data = {}, idReq) {
+  const tulis = menulis(aksi), era = tulis ? ++S.era : S.era;
   sibuk++; $("#sibuk").hidden = false;
   try {
     let j;
@@ -240,10 +245,14 @@ async function api(aksi, data = {}, idReq) {
         "Server tidak bisa dihubungi. Periksa internet, URL di config.js, dan akses Web App harus \"Siapa saja\".", "JARINGAN");
     }
     if (!j.ok) {
-      if (j.kode === "LOGIN") { S.token = null; simpanan.taruh("token", null); if (dlg.open) dlg.close(); layarLogin(j.pesan); }
+      if (j.kode === "LOGIN") { S.token = null; S.awalPada = 0; simpanan.taruh("token", null); simpanan.taruh("awal", null); if (dlg.open) dlg.close(); layarLogin(j.pesan); }
       throw new Galat(j.pesan === "Perintah tidak dikenal." ? "Fitur ini membutuhkan Code.gs terbaru. Di Apps Script pilih Deploy > Kelola deployment > Edit > Versi baru > Deploy." : j.pesan || "Terjadi kesalahan.", j.kode);
     }
-    if (j.barang) pakaiBarang(j.barang);
+    // Jawaban yang diminta sebelum ada penyimpanan tidak boleh menimpa data yang lebih baru
+    j.usang = era !== S.era;
+    if (tulis) { S.era++; S.simpan = {}; S.awalPada = 0; }
+    if (j.barang && !j.usang) pakaiBarang(j.barang);
+    if (j.awal) { terimaAwal(j.awal); if (!j.barang) j.barang = S.barang; }
     if (j.token) { S.token = j.token; simpanan.taruh("token", j.token); }
     return j;
   } finally { if (--sibuk === 0) $("#sibuk").hidden = true; }
@@ -316,7 +325,7 @@ function layarLogin(galat) {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f)), b = $("button", f);
     b.disabled = true; b.textContent = "Memeriksa…";
-    api("login", d).then(mulai).catch(x => { layarLogin(x.message); $("[name=username]", akar).value = d.username; $("[name=sandi]", akar).focus(); });
+    api("login", d).then(() => mulai()).catch(x => { layarLogin(x.message); $("[name=username]", akar).value = d.username; $("[name=sandi]", akar).focus(); });
   };
   $("input", f).focus();
 }
@@ -327,13 +336,34 @@ const HAL = {
 };
 async function mulai() {
   if (!S.token || !API) return layarLogin();
-  if (!S.akun) akar.innerHTML = `<div class="masuk"><div class="kartu"><h1>${h(NAMA)}</h1><p>Memuat data…</p></div></div>`;
+  // Data terakhir di perangkat ini ditampilkan dulu, lalu diperbarui di belakang layar
+  const lama = S.awalPada ? null : simpanan.ambil("awal"), kini = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if (lama?.paket && lama.hariIni === kini) { terimaAwal(lama); S.awalPada = 1; }
+  if (S.awalPada) { kerangka(); if (S.awalPada === 1) segarkanDiam(); return; }
+  akar.innerHTML = `<div class="masuk"><div class="kartu"><h1>${h(NAMA)}</h1><p>Memuat data…</p></div></div>`;
   try { await muatAwal(); } catch (e) {
     if (e.kode === "LOGIN") return;
     akar.innerHTML = `<div class="masuk"><div class="kartu"><h1>Data belum bisa dimuat</h1><p class="galat">${h(e.message)}</p>
       <button class="t utama" data-a="ulang">Coba lagi</button><button class="t" data-a="keluarAkun">Keluar</button></div></div>`;
     return;
   }
+  kerangka();
+}
+function segarkanDiam() {
+  const n = tandaData();
+  return muatAwal().then(() => { if (n !== tandaData()) jagaFokus(tampil); }).catch(e => { S.awalPada = 0; if (e.kode !== "LOGIN") pesan("Menampilkan data terakhir. " + e.message, true); });
+}
+const tandaData = () => JSON.stringify(S.awal);
+/** Menggambar ulang tanpa membuat kursor pengguna berpindah. */
+function jagaFokus(fn) {
+  const a = document.activeElement, d = a?.dataset || {}, s = d.e ? `[data-i="${d.i}"][data-e="${d.e}"]` : ["of", "oc", "f", "o"].filter(k => d[k]).map(k => `[data-${k}="${CSS.escape(d[k])}"]`)[0] || (d.h !== undefined ? `[data-h][name="${a.name}"]` : "");
+  const v = a?.value, p = s && a.tagName === "INPUT" && !["number", "date", "checkbox"].includes(a.type) ? a.selectionStart : null, y = scrollY;
+  fn();
+  const b = s && $("#isi " + s);
+  if (b && b !== a) { if (b.value !== v) b.value = v; b.focus({ preventScroll: true }); if (p !== null) b.setSelectionRange(p, p); }
+  scrollTo(0, y);
+}
+function kerangka() {
   akar.innerHTML = `<div id="app"><div class="atas"><button data-a="menu" aria-label="Buka menu"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h16M3 11h16M3 16h16"/></svg></button><span>${h(NAMA)}</span></div>
     <aside class="sisi"><div class="merek">${h(NAMA)}</div><nav aria-label="Menu utama"></nav>
     <div class="akun"><p>${h(S.akun.nama)}<br>${{ admin: "Admin", staf: "Staf", lihat: "Hanya lihat" }[S.akun.peran]}</p><button data-a="gantiSandi">Ganti password</button><button data-a="keluarAkun">Keluar</button></div></aside>
@@ -341,7 +371,12 @@ async function mulai() {
   tampil();
 }
 async function muatAwal() {
-  const j = await api("awal"), kemarin = S.hariIni; S.awal = j; S.akun = j.akun; S.hariIni = j.hariIni; S.muatPada = new Date().toDateString();
+  const j = await api("awal"); if (!j.usang) terimaAwal(j);
+}
+function terimaAwal(j) {
+  const kemarin = S.hariIni; S.awal = j; S.awalPada = Date.now();
+  for (const [aksi, data, isi] of j.paket || []) S.simpan[kunciLihat(aksi, data)] = { isi, pada: Date.now() };
+  simpanan.taruh("awal", j.paket ? j : null); S.akun = j.akun; S.hariIni = j.hariIni; S.muatPada = new Date().toDateString();
   // Bila aplikasi dibiarkan terbuka sampai ganti hari, tanggal bawaan ikut maju
   if (kemarin && kemarin !== j.hariIni) {
     if (S.tglK === kemarin) S.tglK = j.hariIni; if (S.rentang?.sampai === kemarin) S.rentang.sampai = j.hariIni;
@@ -350,6 +385,7 @@ async function muatAwal() {
   }
   S.tglK ||= j.hariIni;
   S.rentang ||= { dari: j.hariIni.slice(0, 8) + "01", sampai: j.hariIni };
+  pakaiBarang(j.barang);
 }
 const halAktif = () => { const k = location.hash.slice(1); return HAL[k] && boleh(HAL[k][2] || 1) ? k : "ringkasan"; };
 function gambarNav() {
@@ -363,6 +399,26 @@ function tampil() {
   $("#app").classList.remove("buka"); tutupCb(); nomorTampil++;
   gambarNav(); document.title = HAL[halAktif()][0] + " · " + NAMA;
   HAL[halAktif()][1]();
+}
+const kunciLihat = (aksi, data) => JSON.stringify([aksi, data]);
+/** Menampilkan data yang sudah ada seketika, lalu memeriksa pembaruan di belakang layar. */
+async function lihat(wadah, aksi, data, gambar) {
+  const n = nomorTampil, k = kunciLihat(aksi, data), ada = S.simpan[k], hidup = () => n === nomorTampil && wadah.isConnected;
+  const tanda = x => JSON.stringify(x), stok = () => tanda(S.barang.map(b => [b.kode, b.stok]));
+  if (ada) { gambar(ada.isi); if (Date.now() - ada.pada < SEGAR) return; }
+  const stokLama = stok();
+  try {
+    const { ok, barang, usang, ...isi } = await api(aksi, data);
+    if (usang) { if (hidup()) lihat(wadah, aksi, data, gambar); return; }
+    S.simpan[k] = { isi, pada: Date.now() };
+    if (hidup() && (!ada || tanda(isi) !== tanda(ada.isi) || stok() !== stokLama)) ada ? jagaFokus(() => gambar(isi)) : gambar(isi);
+  } catch (e) {
+    if (!(e instanceof Galat)) console.error(e);
+    if (!hidup() || e.kode === "LOGIN") return;
+    if (ada) return pesan("Menampilkan data terakhir. " + e.message, true);
+    $("#buka")?.remove();
+    wadah.innerHTML = `<div class="kosong">${h(e.message)}<br><button class="t" data-a="segarkan">Coba lagi</button></div>`;
+  }
 }
 /** Memuat data lalu menggambar, tetapi batal bila pengguna sudah pindah halaman. */
 async function muatKe(wadah, janji, gambar) {
@@ -387,7 +443,7 @@ function halRingkasan(segar = true) {
     ["Aksesoris", r => `<b>${h(r.nama)}</b><span class="sub">${h([r.spk, r.bagian].filter(Boolean).join(" · "))}</span>`], ["Sisa", r => `${num(bulat(r.jumlah - r.sudah))} <span class="redup kecil">${h(r.satuan)}</span>`, "n"], ["Stok", r => num(S.peta[r.kode]?.stok), "n"]], a.kebutuhanTerbuka.slice(0, 12), "Tidak ada kebutuhan yang tertunda.")}
     ${a.kebutuhanTerbuka.length > 12 ? `<div class="isi-panel redup kecil">dan ${a.kebutuhanTerbuka.length - 12} kebutuhan lain</div>` : ""}</section></div>
   <section class="panel"><header><h2>Keluar masuk hari ini</h2></header>${tabel([["Jam", r => h(r.waktu.slice(11, 16)), "k"], ["Jenis", r => lencana(r.j > 0 ? ["hijau", "Masuk"] : ["biru", "Keluar"])], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Tujuan / bagian", r => h(r.tujuan || "")], ["Oleh", r => h(r.oleh)]], gerak, "Belum ada barang masuk atau keluar hari ini.")}</section>`;
-  if (segar && S.awalBasi) { S.awalBasi = false; const n = nomorTampil; muatAwal().then(() => n === nomorTampil && halRingkasan(false)).catch(() => { S.awalBasi = true; }); }
+  if (segar && S.awalPada !== 1 && Date.now() - S.awalPada > SEGAR) { const n = nomorTampil; muatAwal().then(() => n === nomorTampil && halRingkasan(false)).catch(() => {}); }
 }
 
 /* ============ DATA BARANG ============ */
@@ -580,7 +636,7 @@ const KOL = {
 };
 function riwayat(j) {
   const w = $("#riw"), { dari, sampai } = S.rentang; if (!w) return;
-  muatKe(w, () => api("daftar", { jenis: j, dari, sampai }), d => w.innerHTML = tabel([...KOL[j], tombolHapus(j)], d.baris, "Belum ada data pada rentang tanggal ini."));
+  lihat(w, "daftar", { jenis: j, dari, sampai }, d => w.innerHTML = tabel([...KOL[j], tombolHapus(j)], d.baris, "Belum ada data pada rentang tanggal ini."));
 }
 
 /* ============ PEMBELIAN ============ */
@@ -602,7 +658,7 @@ function halPembelian() {
 }
 function riwayatBeli() {
   const { dari, sampai } = S.rentang;
-  muatKe($("#riw"), () => api("pembelian", { dari, sampai }).catch(e => { if ($("#buka")) $("#buka").hidden = true; throw e; }), j => {
+  lihat($("#riw"), "pembelian", { dari, sampai }, j => {
     P = j; const a = boleh(2) ? [aksiBeli] : [], w = $("#buka"); w.hidden = false;
     w.innerHTML = `<header><h2>Belum diterima</h2><span class="redup kecil">${j.terbuka.length} item</span></header>` + tabel([...kolBeli, ["Sisa", r => `<b>${num(bulat(r.jumlah - r.diterima))}</b>`, "n"], ["Status", r => lencana(statusBeli(r))], ...a], j.terbuka, "Semua pembelian sudah diterima.", "kartu");
     $("#riw").innerHTML = tabel([...kolBeli, ...kolHarga, ...(a.length ? [["", r => aksiBeli[1]({ ...r, jumlah: r.diterima }), "n"]] : [])], j.baris, "Belum ada pembelian pada rentang tanggal ini.", "kartu") + (totalBeli(j.baris) ? `<div class="isi-panel" style="border-top:1px solid var(--garis);text-align:right"><b>${totalBeli(j.baris)}</b></div>` : "");
@@ -615,7 +671,7 @@ let K = null;
 function halKebutuhan() {
   $("#isi").innerHTML = kepala("Kebutuhan Aksesoris", "Isi kebutuhan setiap hari per SPK atau line, lalu keluarkan barangnya langsung dari daftar.",
     `<label class="isi" style="display:flex;align-items:center;gap:8px">Tanggal<input type="date" id="tglK" value="${S.tglK}" style="width:170px"></label>${S.tglK !== S.hariIni ? `<button class="t" data-a="isiHariIni">Hari ini</button>` : ""}`) + `<div id="kb"><section class="panel">${MEMUAT}</section></div>`;
-  muatKe($("#kb"), () => api("kebutuhanHari", { tanggal: S.tglK }), gambarKebutuhan);
+  lihat($("#kb"), "kebutuhanHari", { tanggal: S.tglK }, gambarKebutuhan);
 }
 /** Stok dibagi berurutan ke setiap baris supaya stok yang sama tidak dihitung dua kali. */
 function alokasi(baris) {
@@ -643,7 +699,7 @@ function gambarKebutuhan(j) {
 }
 const tglKeluar = () => K.tanggal <= S.hariIni ? K.tanggal : S.hariIni;
 async function kirimKeluar(baris, tanggal, id) {
-  await api("simpanKeluar", { tanggal, baris }, id); S.awalBasi = true; pesan("Barang keluar tercatat, stok sudah berkurang."); halKebutuhan();
+  await api("simpanKeluar", { tanggal, baris }, id); pesan("Barang keluar tercatat, stok sudah berkurang."); halKebutuhan();
 }
 
 /* ============ STOCK OPNAME ============ */
@@ -662,7 +718,7 @@ function halOpname() {
   if (boleh(2)) muatStokOpname();
   riwayat("opname");
 }
-function muatStokOpname() { muatKe($("#opn"), () => api("stokTanggal", { tanggal: S.opn.tanggal }), j => { O.stok = j.stok; isiOpname(); }); }
+function muatStokOpname() { lihat($("#opn"), "stokTanggal", { tanggal: S.opn.tanggal }, j => { O.stok = j.stok; isiOpname(); }); }
 function isiOpname() {
   const q = O.q.toLowerCase(), isi = S.opn.isi, d = S.barang.filter(b => (b.aktif !== "Tidak" || b.stok) && (!q || `${b.kode} ${b.nama} ${b.lokasi}`.toLowerCase().includes(q)) && (!O.kat || b.kategori === O.kat) && (!O.hanya || (isi[b.kode]?.fisik ?? "") !== ""));
   const pot = d.slice(0, 300);
@@ -688,7 +744,7 @@ function halLaporan() {
   `<div class="saring jangan-cetak"><label class="isi">Dari<input type="date" data-r="dari" value="${r.dari}"></label><label class="isi">Sampai<input type="date" data-r="sampai" value="${r.sampai}"></label>
     <span class="aksi" style="flex:1 1 auto"><button class="t" data-a="periode" data-p="hari">Hari ini</button><button class="t" data-a="periode" data-p="minggu">Minggu ini</button><button class="t" data-a="periode" data-p="bulan">Bulan ini</button><button class="t" data-a="periode" data-p="lalu">Bulan lalu</button></span></div>
   <div class="tab jangan-cetak">${Object.entries(TAB).map(([k, v]) => `<button data-a="tab" data-t="${k}" aria-pressed="${k === S.lapTab}">${v}</button>`).join("")}</div><div id="lap"><section class="panel">${MEMUAT}</section></div>`;
-  S.lap = null; muatKe($("#lap"), () => api("laporan", r), j => { S.lap = j; isiLaporan(); });
+  S.lap = null; lihat($("#lap"), "laporan", { dari: r.dari, sampai: r.sampai }, j => { S.lap = j; isiLaporan(); });
 }
 function isiLaporan() {
   const L = S.lap, t = S.lapTab; if (!L) return;
@@ -733,12 +789,12 @@ function dialogPengguna(p) {
 
 /* ============ TINDAKAN ============ */
 const setTanggal = t => { S.tglK = t; location.hash === "#kebutuhan" ? tampil() : location.hash = "kebutuhan"; };
-const setelahSimpan = (j, teks) => { S.awalBasi = true; pesan(j.sudahTersimpan ? "Data ini sudah tersimpan pada percobaan sebelumnya. Periksa daftarnya." : teks); };
+const setelahSimpan = (j, teks) => { pesan(j.sudahTersimpan ? "Data ini sudah tersimpan pada percobaan sebelumnya. Periksa daftarnya." : teks); };
 const A = {
   menu: () => { const b = $("#app").classList.toggle("buka"); if (b) $(".sisi a").focus(); },
   tutupDlg: () => dlg.close(), ulang: () => mulai(),
-  keluarAkun: () => { if (adaDraf() && !confirm("Ada isian yang belum disimpan. Tetap keluar?")) return; S.token = S.akun = null; S.draf = {}; simpanan.taruh("token", null); layarLogin(); },
-  segarkan: b => kerjakan(b, async () => { if (halAktif() === "ringkasan") await muatAwal(); tampil(); }),
+  keluarAkun: () => { if (adaDraf() && !confirm("Ada isian yang belum disimpan. Tetap keluar?")) return; S.token = S.akun = S.awal = null; S.draf = {}; S.simpan = {}; S.awalPada = 0; simpanan.taruh("awal", null); simpanan.taruh("token", null); layarLogin(); },
+  segarkan: b => kerjakan(b, async () => { S.simpan = {}; if (halAktif() === "ringkasan") await muatAwal(); tampil(); }),
   gantiSandi: () => bukaDialog(`<h2>Ganti password</h2>${isian("Password lama", "lama", "", 'type="password" autocomplete="current-password" required')}${isian("Password baru (minimal 8 karakter)", "baru", "", 'type="password" autocomplete="new-password" minlength="8" required')}`,
     { label: "Ganti password", fn: async d => { await api("gantiSandi", d); pesan("Password sudah diganti."); } }),
   isiHariIni: () => setTanggal(S.hariIni), bukaTanggal: b => setTanggal(b.dataset.t),
@@ -758,7 +814,7 @@ const A = {
   }),
   isiKurang: b => kerjakan(b, async () => {
     if (!P) throw new Galat("Data pembelian belum selesai dimuat. Coba lagi.");
-    await muatAwal();
+    if (Date.now() - S.awalPada > SEGAR) await muatAwal();
     // Saran beli = kebutuhan yang belum keluar + stok minimum - stok - yang sedang dipesan
     const butuh = {}, pesan_ = {}, d = drafKu("pembelian"), ada = new Set(d.baris.map(r => r.kode));
     S.awal.kebutuhanTerbuka.forEach(r => butuh[r.kode] = (butuh[r.kode] || 0) + r.jumlah - r.sudah);
@@ -796,15 +852,15 @@ const A = {
     konfirmasi("Keluarkan semua yang siap?", `${s.length} item akan dicatat sebagai barang keluar tanggal ${tgl(tglKeluar())} dan stoknya berkurang.`, "Keluarkan semua", () => kirimKeluar(s.map(r => ({ kode: r.kode, jumlah: r.perlu, idKebutuhan: r.id })), tglKeluar(), id), false); },
   ubahKebutuhan: b => { const r = K.baris.find(x => x.id === b.dataset.id);
     bukaDialog(`<h2>Ubah kebutuhan ${h(r.nama)}</h2><div class="medan">${isian("No. SPK / artikel", "spk", r.spk)}${isian("Bagian / line", "bagian", r.bagian)}${isian(`Kebutuhan (${h(r.satuan)})`, "jumlah", r.jumlah, `type="number" step="any" min="${r.sudah || 0}" required`)}${isian("Catatan", "catatan", r.catatan)}</div>`,
-      { label: "Simpan perubahan", fn: async d => { const j = await api("ubahKebutuhan", { ...d, id: r.id }); S.awalBasi = true; pesan("Kebutuhan diperbarui."); gambarKebutuhan(j); } }); },
-  hapus: b => { const { j, id, n } = b.dataset; konfirmasi("Hapus data ini?", `${HAL[j][0]}: ${n}. ${j === "kebutuhan" || j === "pembelian" ? "" : "Stok akan dihitung ulang."}`, "Hapus data", async () => { await api("hapus", { jenis: j, id }); S.awalBasi = true; pesan("Data dihapus."); tampil(); }); },
+      { label: "Simpan perubahan", fn: async d => { const j = await api("ubahKebutuhan", { ...d, id: r.id }); pesan("Kebutuhan diperbarui."); gambarKebutuhan(j); } }); },
+  hapus: b => { const { j, id, n } = b.dataset; konfirmasi("Hapus data ini?", `${HAL[j][0]}: ${n}. ${j === "kebutuhan" || j === "pembelian" ? "" : "Stok akan dihitung ulang."}`, "Hapus data", async () => { await api("hapus", { jenis: j, id }); pesan("Data dihapus."); tampil(); }); },
   kosongkanOpname: () => jumlahOpn() && konfirmasi("Kosongkan isian opname?", "Semua angka stok fisik yang belum disimpan akan dihapus.", "Kosongkan", async () => { S.opn = { tanggal: S.opn.tanggal, isi: {}, id: acak() }; simpanan.taruh("opname", null); isiOpname(); }),
   simpanOpname: () => {
     const o = S.opn, baris = Object.entries(o.isi).filter(([k, x]) => (x.fisik ?? "") !== "" && S.peta[k]).map(([kode, x]) => ({ kode, fisik: Number(x.fisik), sistem: O.stok[kode] || 0, catatan: x.catatan || "" }));
     if (!baris.length) return pesan("Belum ada stok fisik yang diisi.", true);
     const beda = baris.filter(x => bulat(x.fisik - x.sistem)).length;
     konfirmasi("Simpan stock opname?", `${baris.length} barang dihitung, ${beda} berselisih. Stok fisik per ${tgl(o.tanggal)} menjadi stok awal baru, lalu Masuk dan Keluar dihitung lagi dari nol.`, "Simpan opname", async () => {
-      let r; try { r = await api("simpanOpname", { tanggal: o.tanggal, baris }, o.id); } catch (e) { if (e.kode === "STOK_BERUBAH") muatStokOpname(); throw e; }
+      let r; try { r = await api("simpanOpname", { tanggal: o.tanggal, baris }, o.id); } catch (e) { if (e.kode === "STOK_BERUBAH") { S.simpan = {}; muatStokOpname(); } throw e; }
       S.opn = null; simpanan.taruh("opname", null); if (o.tanggal < S.rentang.dari) S.rentang.dari = o.tanggal; setelahSimpan(r, "Stock opname tersimpan dan menjadi stok awal baru."); if (halAktif() === "opname") tampil();
     }, false);
   },
