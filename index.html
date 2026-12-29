@@ -99,6 +99,7 @@ td .sub{display:block;color:var(--redup);font-size:13px}
 .ed-j{color:var(--redup);font-weight:600;font-size:13px;padding:8px 0;align-items:end}
 .ed.mutasi .ed-b{grid-template-columns:minmax(200px,3fr) 110px 120px 80px minmax(120px,2fr) 40px}
 .ed.butuh .ed-b{grid-template-columns:minmax(100px,1.2fr) minmax(90px,1fr) minmax(190px,2.4fr) 100px 110px 128px minmax(100px,1.2fr) 40px}
+.ed.beli .ed-b{grid-template-columns:minmax(200px,3fr) 110px 110px 130px 130px minmax(110px,2fr) 40px}
 .ed-b .baca{padding-top:10px}
 .ed-b .baca.n{padding-right:4px}
 .ed-b .nm{display:none}
@@ -155,7 +156,7 @@ code{background:#edf0f5;border-radius:5px;padding:1px 5px;font-size:.92em}
   .panel>header,.panel>.isi-panel{padding-left:14px;padding-right:14px}
   .ed{padding:0 14px 14px} .ed-kaki{padding:0 14px 16px} .ed-kaki .t{flex:1}
   .ed-j{display:none!important}
-  .ed.mutasi .ed-b,.ed.butuh .ed-b{grid-template-columns:1fr 1fr;padding:14px 0}
+  .ed.mutasi .ed-b,.ed.butuh .ed-b,.ed.beli .ed-b{grid-template-columns:1fr 1fr;padding:14px 0}
   .ed-b .lebar{grid-column:1/-1}
   .ed-b .nm{display:block;font-size:13px;color:var(--redup);font-weight:600;margin-bottom:3px}
   .ed-b .baca{padding-top:0} .ed-b .baca.n{text-align:left}
@@ -173,7 +174,7 @@ code{background:#edf0f5;border-radius:5px;padding:1px 5px;font-size:.92em}
   .kartu td,.kartu td:first-child,.kartu td:last-child{display:block;padding:0;border:0;text-align:left;min-width:0}
   .kartu td::before{content:attr(data-l);display:block;font-size:13px;color:var(--redup);font-weight:600}
   .kartu td[data-l=""]::before,.kartu td.brg::before,.kartu td.lebar::before{display:none}
-  .kartu td.brg,.kartu td.lebar,.kartu td[data-l=""],.kartu td[data-l=Keterangan]{grid-column:1/-1}
+  .kartu td.brg,.kartu td.lebar,.kartu td[data-l=""],.kartu td[data-l=Keterangan],.kartu td[data-l^=Toko]{grid-column:1/-1}
   .kartu td[data-l=Lokasi]{grid-column:1/-1} .kartu td[data-l=Lokasi]::before{display:inline;content:"Lokasi: ";font-weight:400}
   .kartu td[data-l=""] .polos{padding:8px 14px;border:1px solid var(--garis);margin-right:6px}
   .kartu input[type=number]{width:100%!important}
@@ -204,6 +205,7 @@ const akar = $("#akar"), dlg = $("#dlg"), cb = $("#cb");
 const API = String(window.API_URL || "").trim(), NAMA = String(window.NAMA_USAHA || "Stok Barang").trim();
 const h = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }), num = n => fmt.format(n || 0);
+const rp = n => "Rp\u00a0" + num(n);
 const bulat = n => Math.round(n * 1000) / 1000 || 0;
 const tgl = (t, o = { day: "numeric", month: "short", year: "numeric" }) => t ? new Intl.DateTimeFormat("id-ID", { timeZone: "UTC", ...o }).format(new Date(t + "T00:00:00Z")) : "";
 const tglPanjang = t => tgl(t, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -239,7 +241,7 @@ async function api(aksi, data = {}, idReq) {
     }
     if (!j.ok) {
       if (j.kode === "LOGIN") { S.token = null; simpanan.taruh("token", null); if (dlg.open) dlg.close(); layarLogin(j.pesan); }
-      throw new Galat(j.pesan || "Terjadi kesalahan.", j.kode);
+      throw new Galat(j.pesan === "Perintah tidak dikenal." ? "Fitur ini membutuhkan Code.gs terbaru. Di Apps Script pilih Deploy > Kelola deployment > Edit > Versi baru > Deploy." : j.pesan || "Terjadi kesalahan.", j.kode);
     }
     if (j.barang) pakaiBarang(j.barang);
     if (j.token) { S.token = j.token; simpanan.taruh("token", j.token); }
@@ -319,7 +321,7 @@ function layarLogin(galat) {
   $("input", f).focus();
 }
 const HAL = {
-  ringkasan: ["Ringkasan", halRingkasan], barang: ["Data Barang", halBarang], masuk: ["Barang Masuk", () => halMutasi("masuk")],
+  ringkasan: ["Ringkasan", halRingkasan], barang: ["Data Barang", halBarang], pembelian: ["Pembelian", halPembelian], masuk: ["Barang Masuk", () => halMutasi("masuk")],
   keluar: ["Barang Keluar", () => halMutasi("keluar")], kebutuhan: ["Kebutuhan Aksesoris", halKebutuhan],
   opname: ["Stock Opname", halOpname], laporan: ["Laporan", halLaporan], pengguna: ["Pengguna", halPengguna, 3]
 };
@@ -343,7 +345,7 @@ async function muatAwal() {
   // Bila aplikasi dibiarkan terbuka sampai ganti hari, tanggal bawaan ikut maju
   if (kemarin && kemarin !== j.hariIni) {
     if (S.tglK === kemarin) S.tglK = j.hariIni; if (S.rentang?.sampai === kemarin) S.rentang.sampai = j.hariIni;
-    for (const k of ["masuk", "keluar"]) if (S.draf[k] && !terisi(S.draf[k]).length) delete S.draf[k];
+    for (const k of ["masuk", "keluar", "pembelian"]) if (S.draf[k] && !terisi(S.draf[k]).length) delete S.draf[k];
     if (S.opn && !jumlahOpn()) S.opn = null;
   }
   S.tglK ||= j.hariIni;
@@ -384,7 +386,7 @@ function halRingkasan(segar = true) {
   <section class="panel"><header><h2>Kebutuhan belum terpenuhi</h2><span class="redup kecil">30 hari terakhir</span></header>${tabel([["Tanggal", r => `<button class="polos" style="padding:0" data-a="bukaTanggal" data-t="${r.tanggal}">${tgl(r.tanggal, { day: "numeric", month: "short" })}</button>`, "k"],
     ["Aksesoris", r => `<b>${h(r.nama)}</b><span class="sub">${h([r.spk, r.bagian].filter(Boolean).join(" · "))}</span>`], ["Sisa", r => `${num(bulat(r.jumlah - r.sudah))} <span class="redup kecil">${h(r.satuan)}</span>`, "n"], ["Stok", r => num(S.peta[r.kode]?.stok), "n"]], a.kebutuhanTerbuka.slice(0, 12), "Tidak ada kebutuhan yang tertunda.")}
     ${a.kebutuhanTerbuka.length > 12 ? `<div class="isi-panel redup kecil">dan ${a.kebutuhanTerbuka.length - 12} kebutuhan lain</div>` : ""}</section></div>
-  <section class="panel"><header><h2>Keluar masuk hari ini</h2></header>${tabel([["Jam", r => h(r.waktu.slice(11, 16)), "k"], ["Jenis", r => lencana(r.j > 0 ? ["hijau", "Masuk"] : ["biru", "Keluar"])], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Supplier / tujuan", r => h(r.supplier || r.tujuan || "")], ["Oleh", r => h(r.oleh)]], gerak, "Belum ada barang masuk atau keluar hari ini.")}</section>`;
+  <section class="panel"><header><h2>Keluar masuk hari ini</h2></header>${tabel([["Jam", r => h(r.waktu.slice(11, 16)), "k"], ["Jenis", r => lencana(r.j > 0 ? ["hijau", "Masuk"] : ["biru", "Keluar"])], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Tujuan / bagian", r => h(r.tujuan || "")], ["Oleh", r => h(r.oleh)]], gerak, "Belum ada barang masuk atau keluar hari ini.")}</section>`;
   if (segar && S.awalBasi) { S.awalBasi = false; const n = nomorTampil; muatAwal().then(() => n === nomorTampil && halRingkasan(false)).catch(() => { S.awalBasi = true; }); }
 }
 
@@ -485,20 +487,21 @@ function dialogImpor() {
 }
 
 /* ============ EDITOR BANYAK BARIS ============ */
-const barisKosong = (p = {}) => ({ spk: p.spk || "", bagian: p.bagian || "", kode: "", teks: "", jumlah: "", catatan: "" });
+const barisKosong = (p = {}) => ({ spk: p.spk || "", bagian: p.bagian || "", kode: "", teks: "", jumlah: "", harga: "", catatan: "" });
 function drafKu(kunci) { return S.draf[kunci] ||= { id: acak(), baris: [barisKosong()], kepala: {} }; }
 const terisi = d => d.baris.filter(r => r.kode || r.teks.trim() || r.jumlah !== "");
 let Ed = null; // editor yang sedang tampil
 function gambarEditor(ed, fokus) {
-  Ed = ed; const b = ed.jenis === "kebutuhan";
-  ed.wadah.className = "ed " + (b ? "butuh" : "mutasi");
-  ed.wadah.innerHTML = `<div class="ed-b ed-j">${(b ? ["No. SPK / artikel", "Bagian / line", "Aksesoris", '<span class="n" style="display:block">Stok</span>', '<span class="n" style="display:block">Kebutuhan</span>', "Status", "Catatan", ""] : ["Barang", '<span class="n" style="display:block">Stok</span>', '<span class="n" style="display:block">Jumlah</span>', "Satuan", "Catatan", ""]).map(x => `<div>${x}</div>`).join("")}</div>` +
+  Ed = ed; const b = ed.jenis === "kebutuhan", beli = ed.jenis === "pembelian", kn = t => `<span class="n" style="display:block">${t}</span>`;
+  ed.wadah.className = "ed " + (b ? "butuh" : beli ? "beli" : "mutasi");
+  ed.wadah.innerHTML = `<div class="ed-b ed-j">${(b ? ["No. SPK / artikel", "Bagian / line", "Aksesoris", '<span class="n" style="display:block">Stok</span>', '<span class="n" style="display:block">Kebutuhan</span>', "Status", "Catatan", ""] : beli ? ["Barang", kn("Stok"), kn("Jumlah beli"), kn("Harga satuan (Rp)"), kn("Total"), "Catatan", ""] : ["Barang", '<span class="n" style="display:block">Stok</span>', '<span class="n" style="display:block">Jumlah</span>', "Satuan", "Catatan", ""]).map(x => `<div>${x}</div>`).join("")}</div>` +
   ed.draf.baris.map((r, i) => {
     const teks = (f, l, k = "") => `<div class="${k}"><span class="nm">${l}</span><input data-i="${i}" data-e="${f}" value="${h(r[f])}" aria-label="${l}, baris ${i + 1}" maxlength="${f === "catatan" ? 300 : 60}"></div>`;
     const brg = `<div class="lebar"><span class="nm">${b ? "Aksesoris" : "Barang"}</span><input data-i="${i}" data-e="barang" value="${h(r.teks)}" placeholder="Ketik kode atau nama" aria-label="Barang, baris ${i + 1}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cb"></div>`;
-    const jml = `<div><span class="nm">${b ? "Kebutuhan" : "Jumlah"}</span><input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-e="jumlah" value="${h(r.jumlah)}" aria-label="Jumlah, baris ${i + 1}"></div>`;
+    const jml = `<div><span class="nm">${b ? "Kebutuhan" : beli ? "Jumlah beli" : "Jumlah"}</span><input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-e="jumlah" value="${h(r.jumlah)}" aria-label="Jumlah, baris ${i + 1}"></div>`;
     const stok = `<div class="baca n"><span class="nm">Stok</span><span data-stok="${i}"></span></div>`, x = `<button class="x" data-a="hapusBaris" data-i="${i}" aria-label="Hapus baris ${i + 1}">×</button>`;
     return `<div class="ed-b">${b ? teks("spk", "No. SPK / artikel") + teks("bagian", "Bagian / line") + brg + stok + jml + `<div class="baca"><span class="nm">Status</span><span data-info="${i}"></span></div>` + teks("catatan", "Catatan") + x
+      : beli ? brg + stok + jml + `<div><span class="nm">Harga satuan (Rp)</span><input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-e="harga" value="${h(r.harga)}" placeholder="Opsional" aria-label="Harga satuan, baris ${i + 1}"></div><div class="baca n"><span class="nm">Total</span><span data-info="${i}"></span></div>` + teks("catatan", "Catatan") + x
       : brg + stok + jml + `<div class="baca"><span class="nm">Satuan</span><span data-info="${i}"></span></div>` + teks("catatan", "Catatan") + x}</div>`;
   }).join("");
   infoEditor();
@@ -510,8 +513,8 @@ function infoEditor() {
   (Ed.tersimpan || []).forEach(r => sisa[r.kode] = Math.max(0, bulat(sisa[r.kode] - Math.max(0, r.jumlah - r.sudah))));
   Ed.draf.baris.forEach((r, i) => {
     const b = S.peta[r.kode], s = $(`[data-stok="${i}"]`, Ed.wadah), t = $(`[data-info="${i}"]`, Ed.wadah), j = Number(r.jumlah) || 0;
-    s.innerHTML = b ? num(Ed.jenis === "kebutuhan" ? sisa[r.kode] : b.stok) : "";
-    t.innerHTML = !b ? "" : Ed.jenis === "kebutuhan" ? (j ? lencana(j <= sisa[r.kode] ? ["hijau", "Stok cukup"] : ["merah", "Kurang " + num(bulat(j - sisa[r.kode]))]) : h(b.satuan))
+    s.innerHTML = !b ? "" : Ed.jenis === "pembelian" ? `${num(b.stok)} <span class="redup kecil">${h(b.satuan)}</span>` : num(Ed.jenis === "kebutuhan" ? sisa[r.kode] : b.stok);
+    t.innerHTML = Ed.jenis === "pembelian" ? (j && r.harga ? rp(j * r.harga) : "") : !b ? "" : Ed.jenis === "kebutuhan" ? (j ? lencana(j <= sisa[r.kode] ? ["hijau", "Stok cukup"] : ["merah", "Kurang " + num(bulat(j - sisa[r.kode]))]) : h(b.satuan))
       : h(b.satuan) + (Ed.jenis === "keluar" && j > sisa[r.kode] ? ` <span class="minus kecil">Stok kurang</span>` : "");
     if (b) sisa[r.kode] = Math.max(0, bulat(sisa[r.kode] - j));
   });
@@ -524,7 +527,7 @@ function barisSiap(d) {
     if (!r.kode) throw new Galat(`Baris ${n}: pilih barang dari daftar yang muncul saat mengetik.`);
     if (!(Number(r.jumlah) > 0)) throw new Galat(`Baris ${n}: jumlah ${S.peta[r.kode]?.nama || ""} belum diisi.`);
   });
-  return b.map(({ spk, bagian, kode, jumlah, catatan }) => ({ spk, bagian, kode, jumlah: Number(jumlah), catatan }));
+  return b.map(({ spk, bagian, kode, jumlah, harga, catatan }) => ({ spk, bagian, kode, jumlah: Number(jumlah), harga: Number(harga) || 0, catatan }));
 }
 function tambahBaris() {
   const d = Ed.draf; d.baris.push(barisKosong(d.baris.at(-1))); gambarEditor(Ed, [d.baris.length - 1, "barang"]);
@@ -559,11 +562,10 @@ addEventListener("scroll", letakCb, true); addEventListener("resize", letakCb);
 /* ============ BARANG MASUK / KELUAR ============ */
 function halMutasi(j) {
   const m = j === "masuk", d = drafKu(j), k = d.kepala; k.tanggal ||= S.hariIni;
-  $("#isi").innerHTML = kepala(HAL[j][0], m ? "Catat barang yang diterima dari supplier. Stok langsung bertambah." : "Catat barang yang diambil dari gudang. Stok langsung berkurang.") +
+  $("#isi").innerHTML = kepala(HAL[j][0], m ? "Catat barang yang diterima gudang. Stok langsung bertambah." : "Catat barang yang diambil dari gudang. Stok langsung berkurang.") +
   (boleh(2) ? `<section class="panel"><div class="isi-panel medan">
     ${isian("Tanggal", "tanggal", k.tanggal, `type="date" data-h max="${S.hariIni}"`)}
-    ${m ? isian("Supplier", "supplier", k.supplier, 'data-h maxlength="100"') + isian("No. surat jalan", "noSurat", k.noSurat, 'data-h maxlength="60"')
-        : isian("Tujuan / bagian", "tujuan", k.tujuan, 'data-h maxlength="100"') + isian("No. SPK / referensi", "noRef", k.noRef, 'data-h maxlength="60"')}</div>
+    ${m ? "" : isian("Tujuan / bagian", "tujuan", k.tujuan, 'data-h maxlength="100"') + isian("No. SPK / referensi", "noRef", k.noRef, 'data-h maxlength="60"')}</div>
     <div id="ed"></div><div class="ed-kaki"><button class="t" data-a="tambahBaris">Tambah baris</button><button class="t utama" data-a="simpanMutasi" data-j="${j}">Simpan ${HAL[j][0].toLowerCase()}</button></div></section>` : "") +
   `<div class="kepala" style="margin:30px 0 12px"><h2>Riwayat</h2>${saringTanggal()}</div><section class="panel" id="riw">${MEMUAT}</section>`;
   if (boleh(2)) gambarEditor({ jenis: j, draf: d, wadah: $("#ed") });
@@ -572,13 +574,40 @@ function halMutasi(j) {
 const saringTanggal = () => `<div class="aksi"><input type="date" data-r="dari" aria-label="Dari tanggal" value="${S.rentang.dari}" style="width:160px"><span>sampai</span><input type="date" data-r="sampai" aria-label="Sampai tanggal" value="${S.rentang.sampai}" style="width:160px"></div>`;
 const tombolHapus = j => ["", r => bolehHapus(r) ? `<button class="polos merah" data-a="hapus" data-j="${j}" data-id="${h(r.id)}" data-n="${h(r.nama)}">Hapus</button>` : "", "n"];
 const KOL = {
-  masuk: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Supplier", r => h(r.supplier)], ["No. surat jalan", r => h(r.noSurat)], ["Catatan", r => h(r.catatan)], ["Oleh", r => h(r.oleh)]],
+  masuk: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Catatan", r => h(r.catatan) + (r.idPembelian ? `<span class="sub">Dari pembelian</span>` : "")], ["Oleh", r => h(r.oleh)]],
   keluar: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Tujuan / bagian", r => h(r.tujuan)], ["No. SPK / referensi", r => h(r.noRef)], ["Catatan", r => h(r.catatan) + (r.idKebutuhan ? `<span class="sub">Dari kebutuhan aksesoris</span>` : "")], ["Oleh", r => h(r.oleh)]],
   opname: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Stok sistem", r => num(r.sistem), "n"], ["Stok fisik", qty("fisik"), "n"], ["Selisih", r => selisih(r.selisih), "n"], ["Keterangan", r => h(r.catatan)], ["Oleh", r => h(r.oleh)]]
 };
 function riwayat(j) {
   const w = $("#riw"), { dari, sampai } = S.rentang; if (!w) return;
   muatKe(w, () => api("daftar", { jenis: j, dari, sampai }), d => w.innerHTML = tabel([...KOL[j], tombolHapus(j)], d.baris, "Belum ada data pada rentang tanggal ini."));
+}
+
+/* ============ PEMBELIAN ============ */
+let P = null;
+const statusBeli = r => r.diterima >= r.jumlah ? ["hijau", "Diterima"] : r.diterima ? ["biru", "Diterima sebagian"] : ["kuning", "Belum datang"];
+const kolBeli = [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Toko / supplier", r => h(r.supplier) + (r.catatan ? `<span class="sub">${h(r.catatan)}</span>` : "")], ["Jumlah beli", qty("jumlah"), "n"], ["Diterima", r => num(r.diterima), "n"]];
+const kolHarga = [["Harga satuan", r => r.harga ? rp(r.harga) : "–", "n"], ["Total", r => r.harga ? `<b>${rp(r.jumlah * r.harga)}</b>` : "–", "n"], ["Status", r => lencana(statusBeli(r))]];
+const aksiBeli = ["", r => (r.diterima < r.jumlah ? `<button class="polos" data-a="terima" data-id="${h(r.id)}">Terima</button>` : "") + `<button class="polos" data-a="ubahPembelian" data-id="${h(r.id)}">Ubah</button>` + (!r.diterima && bolehHapus(r) ? `<button class="polos merah" data-a="hapus" data-j="pembelian" data-id="${h(r.id)}" data-n="${h(r.nama)}">Hapus</button>` : ""), "n"];
+const totalBeli = b => { const t = b.reduce((n, r) => n + r.jumlah * (r.harga || 0), 0); return t ? `Total ${rp(t)}` : ""; };
+function halPembelian() {
+  const d = drafKu("pembelian"), k = d.kepala; k.tanggal ||= S.hariIni;
+  $("#isi").innerHTML = kepala("Pembelian", "Catat barang yang dibeli. Saat barang datang, klik Terima dan stok otomatis bertambah lewat Barang Masuk.") +
+  (boleh(2) ? `<section class="panel"><header><h2>Catat pembelian</h2><button class="t kcl" data-a="isiKurang">Isi dari stok yang kurang</button></header><div class="isi-panel medan">${isian("Tanggal beli", "tanggal", k.tanggal, `type="date" data-h max="${S.hariIni}"`)}${isian("Toko / supplier (opsional)", "supplier", k.supplier, 'data-h maxlength="100"')}</div>
+    <div id="ed"></div><div class="ed-kaki"><button class="t" data-a="tambahBaris">Tambah baris</button><button class="t utama" data-a="simpanPembelian">Simpan pembelian</button></div></section>` : "") +
+  `<section class="panel" id="buka">${MEMUAT}</section>
+  <div class="kepala" style="margin:30px 0 12px"><h2>Riwayat pembelian</h2>${saringTanggal()}</div><section class="panel" id="riw">${MEMUAT}</section>`;
+  if (boleh(2)) gambarEditor({ jenis: "pembelian", draf: d, wadah: $("#ed") });
+  riwayatBeli();
+}
+function riwayatBeli() {
+  const { dari, sampai } = S.rentang;
+  muatKe($("#riw"), () => api("pembelian", { dari, sampai }).catch(e => { if ($("#buka")) $("#buka").hidden = true; throw e; }), j => {
+    P = j; const a = boleh(2) ? [aksiBeli] : [], w = $("#buka"); w.hidden = false;
+    w.innerHTML = `<header><h2>Belum diterima</h2><span class="redup kecil">${j.terbuka.length} item</span></header>` + tabel([...kolBeli, ["Sisa", r => `<b>${num(bulat(r.jumlah - r.diterima))}</b>`, "n"], ["Status", r => lencana(statusBeli(r))], ...a], j.terbuka, "Semua pembelian sudah diterima.", "kartu");
+    $("#riw").innerHTML = tabel([...kolBeli, ...kolHarga, ...(a.length ? [["", r => aksiBeli[1]({ ...r, jumlah: r.diterima }), "n"]] : [])], j.baris, "Belum ada pembelian pada rentang tanggal ini.", "kartu") + (totalBeli(j.baris) ? `<div class="isi-panel" style="border-top:1px solid var(--garis);text-align:right"><b>${totalBeli(j.baris)}</b></div>` : "");
+    infoEditor();
+  });
 }
 
 /* ============ KEBUTUHAN AKSESORIS ============ */
@@ -652,7 +681,7 @@ function hitungOpname(simpan) {
 }
 
 /* ============ LAPORAN ============ */
-const TAB = { mutasi: "Mutasi Stok", masuk: "Barang Masuk", keluar: "Barang Keluar", kebutuhan: "Kebutuhan Aksesoris", opname: "Stock Opname", menipis: "Stok Menipis" };
+const TAB = { mutasi: "Mutasi Stok", pembelian: "Pembelian", masuk: "Barang Masuk", keluar: "Barang Keluar", kebutuhan: "Kebutuhan Aksesoris", opname: "Stock Opname", menipis: "Stok Menipis" };
 function halLaporan() {
   const r = S.rentang;
   $("#isi").innerHTML = kepala("Laporan", "Pilih periode, lalu cetak atau unduh sebagai Excel.", `<button class="t" data-a="cetak">Cetak / PDF</button><button class="t utama" data-a="unduhLaporan">Unduh Excel</button>`) +
@@ -665,6 +694,7 @@ function isiLaporan() {
   const L = S.lap, t = S.lapTab; if (!L) return;
   $$(".tab button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t));
   const nb = "Tidak ada data pada periode ini.", isi = t === "mutasi" ? tabel([kolBarang, ["Kategori", r => h(r.kategori)], ["Stok awal", r => num(r.awal), "n"], ["Masuk", r => num(r.masuk), "n"], ["Keluar", r => num(r.keluar), "n"], ["Selisih opname", r => selisih(r.selisih), "n"], ["Stok akhir", r => `<b>${num(r.akhir)}</b> <span class="redup kecil">${h(r.satuan)}</span>`, "n"]], L.mutasi, nb)
+    : t === "pembelian" ? tabel([...kolBeli, ...kolHarga], L.pembelian || [], nb) + (totalBeli(L.pembelian || []) ? `<div class="isi-panel" style="text-align:right"><b>${totalBeli(L.pembelian)}</b></div>` : "")
     : t === "kebutuhan" ? tabel([["Tanggal", r => tgl(r.tanggal), "k"], ["SPK / artikel", r => h(r.spk)], ["Bagian", r => h(r.bagian)], ["Aksesoris", kolBarang[1]], ["Kebutuhan", qty("jumlah"), "n"], ["Sudah keluar", r => num(r.sudah), "n"], ["Sisa", r => num(Math.max(0, bulat(r.jumlah - r.sudah))), "n"], ["Status", r => lencana(stL(r))]], L.kebutuhan, nb)
     : t === "menipis" ? tabel([kolBarang, ["Kategori", r => h(r.kategori)], ["Lokasi", r => h(r.lokasi)], ["Stok", qty("stok"), "n"], ["Minimum", r => num(r.stokMin), "n"], ["Status", r => lencana(statusStok(r))]], S.barang.filter(tipis), "Semua stok masih di atas batas minimum.")
     : tabel(KOL[t], L[t], nb);
@@ -675,7 +705,8 @@ const lembar = (judul, kol, baris) => [judul, [kol.map(k => k[0]), ...baris.map(
 function lembarLaporan() {
   const L = S.lap, b = [["Kode", "kode"], ["Nama Barang", "nama"]], o = [["Catatan", "catatan"], ["Oleh", "oleh"], ["Waktu Input", "waktu"]], t = ["Tanggal", "tanggal"], q = [["Jumlah", "jumlah"], ["Satuan", "satuan"]];
   return [lembar(TAB.mutasi, [...b, ["Kategori", "kategori"], ["Satuan", "satuan"], ["Stok Awal", "awal"], ["Masuk", "masuk"], ["Keluar", "keluar"], ["Selisih Opname", "selisih"], ["Stok Akhir", "akhir"]], L.mutasi),
-    lembar(TAB.masuk, [t, ...b, ...q, ["Supplier", "supplier"], ["No. Surat Jalan", "noSurat"], ...o], L.masuk),
+    lembar(TAB.pembelian, [t, ...b, ["Toko / Supplier", "supplier"], ["Jumlah Beli", "jumlah"], ["Satuan", "satuan"], ["Harga Satuan", "harga"], ["Total", r => bulat(r.jumlah * r.harga)], ["Diterima", "diterima"], ["Status", r => statusBeli(r)[1]], ...o], L.pembelian || []),
+    lembar(TAB.masuk, [t, ...b, ...q, ...o], L.masuk),
     lembar(TAB.keluar, [t, ...b, ...q, ["Tujuan / Bagian", "tujuan"], ["No. SPK / Referensi", "noRef"], ...o], L.keluar),
     lembar(TAB.kebutuhan, [t, ["No. SPK / Artikel", "spk"], ["Bagian / Line", "bagian"], ...b, ["Kebutuhan", "jumlah"], ["Satuan", "satuan"], ["Sudah Keluar", "sudah"], ["Sisa", r => Math.max(0, bulat(r.jumlah - r.sudah))], ["Status", r => stL(r)[1]], ...o], L.kebutuhan),
     lembar(TAB.opname, [t, ...b, ["Satuan", "satuan"], ["Stok Sistem", "sistem"], ["Stok Fisik", "fisik"], ["Selisih", "selisih"], ...o], L.opname),
@@ -725,6 +756,29 @@ const A = {
     delete S.draf[j]; if (tanggal < S.rentang.dari) S.rentang.dari = tanggal; if (tanggal > S.rentang.sampai) S.rentang.sampai = tanggal;
     setelahSimpan(r, `${baris.length} barang ${j} tersimpan.`); if (halAktif() === j) tampil();
   }),
+  isiKurang: b => kerjakan(b, async () => {
+    if (!P) throw new Galat("Data pembelian belum selesai dimuat. Coba lagi.");
+    await muatAwal();
+    // Saran beli = kebutuhan yang belum keluar + stok minimum - stok - yang sedang dipesan
+    const butuh = {}, pesan_ = {}, d = drafKu("pembelian"), ada = new Set(d.baris.map(r => r.kode));
+    S.awal.kebutuhanTerbuka.forEach(r => butuh[r.kode] = (butuh[r.kode] || 0) + r.jumlah - r.sudah);
+    P.terbuka.forEach(r => pesan_[r.kode] = (pesan_[r.kode] || 0) + r.jumlah - r.diterima);
+    const saran = S.barang.filter(x => x.aktif !== "Tidak" && !ada.has(x.kode) && (tipis(x) || (butuh[x.kode] || 0) > x.stok))
+      .map(x => ({ ...barisKosong(), kode: x.kode, teks: x.nama, jumlah: bulat((butuh[x.kode] || 0) + x.stokMin - x.stok - (pesan_[x.kode] || 0)) })).filter(r => r.jumlah > 0);
+    if (!saran.length) return pesan("Tidak ada stok kurang yang belum dipesan.");
+    d.baris = [...terisi(d), ...saran]; if (halAktif() === "pembelian") gambarEditor(Ed); pesan(`${saran.length} barang ditambahkan. Periksa jumlahnya lalu simpan.`);
+  }),
+  simpanPembelian: b => kerjakan(b, async () => {
+    const d = drafKu("pembelian"), baris = barisSiap(d), { tanggal, supplier } = d.kepala, r = await api("simpanPembelian", { tanggal, supplier, baris }, d.id);
+    delete S.draf.pembelian; if (tanggal < S.rentang.dari) S.rentang.dari = tanggal; if (tanggal > S.rentang.sampai) S.rentang.sampai = tanggal;
+    setelahSimpan(r, `${baris.length} pembelian tersimpan.`); if (halAktif() === "pembelian") tampil();
+  }),
+  terima: b => { const r = [...P.terbuka, ...P.baris].find(x => x.id === b.dataset.id), id = acak(), sisa = bulat(r.jumlah - r.diterima);
+    bukaDialog(`<h2>Terima ${h(r.nama)}</h2><p class="redup">Dibeli ${num(r.jumlah)} ${h(r.satuan)}, sudah diterima ${num(r.diterima)}. Jumlah ini akan masuk ke stok.</p><div class="medan">${isian(`Jumlah diterima (${h(r.satuan)})`, "jumlah", sisa, `type="number" step="any" min="0" max="${sisa}" required`)}${isian("Tanggal terima", "tanggal", S.hariIni, `type="date" min="${r.tanggal}" max="${S.hariIni}" required`)}</div>`,
+      { label: "Terima barang", fn: async d => { const j = await api("terimaPembelian", { tanggal: d.tanggal, baris: [{ id: r.id, jumlah: Number(d.jumlah) }] }, id); setelahSimpan(j, "Barang diterima, stok sudah bertambah."); riwayatBeli(); } }); },
+  ubahPembelian: b => { const r = [...P.terbuka, ...P.baris].find(x => x.id === b.dataset.id);
+    bukaDialog(`<h2>Ubah pembelian ${h(r.nama)}</h2><div class="medan">${isian(`Jumlah beli (${h(r.satuan)})`, "jumlah", r.jumlah, `type="number" step="any" min="${r.diterima || 0}" required`)}${isian("Harga satuan (Rp)", "harga", r.harga || "", 'type="number" step="any" min="0"')}${isian("Toko / supplier", "supplier", r.supplier, 'maxlength="100"')}${isian("Catatan", "catatan", r.catatan, 'maxlength="300"')}</div>`,
+      { label: "Simpan perubahan", fn: async d => { await api("ubahPembelian", { ...d, id: r.id }); pesan("Pembelian diperbarui."); riwayatBeli(); } }); },
   simpanKebutuhan: b => kerjakan(b, async () => {
     const t = K.tanggal, d = drafKu("kebutuhan:" + t), baris = barisSiap(d), r = await api("simpanKebutuhan", { tanggal: t, baris }, d.id);
     delete S.draf["kebutuhan:" + t]; setelahSimpan(r, `${baris.length} kebutuhan tersimpan.`);
@@ -743,7 +797,7 @@ const A = {
   ubahKebutuhan: b => { const r = K.baris.find(x => x.id === b.dataset.id);
     bukaDialog(`<h2>Ubah kebutuhan ${h(r.nama)}</h2><div class="medan">${isian("No. SPK / artikel", "spk", r.spk)}${isian("Bagian / line", "bagian", r.bagian)}${isian(`Kebutuhan (${h(r.satuan)})`, "jumlah", r.jumlah, `type="number" step="any" min="${r.sudah || 0}" required`)}${isian("Catatan", "catatan", r.catatan)}</div>`,
       { label: "Simpan perubahan", fn: async d => { const j = await api("ubahKebutuhan", { ...d, id: r.id }); S.awalBasi = true; pesan("Kebutuhan diperbarui."); gambarKebutuhan(j); } }); },
-  hapus: b => { const { j, id, n } = b.dataset; konfirmasi("Hapus data ini?", `${HAL[j][0]}: ${n}. ${j === "kebutuhan" ? "" : "Stok akan dihitung ulang."}`, "Hapus data", async () => { await api("hapus", { jenis: j, id }); S.awalBasi = true; pesan("Data dihapus."); tampil(); }); },
+  hapus: b => { const { j, id, n } = b.dataset; konfirmasi("Hapus data ini?", `${HAL[j][0]}: ${n}. ${j === "kebutuhan" || j === "pembelian" ? "" : "Stok akan dihitung ulang."}`, "Hapus data", async () => { await api("hapus", { jenis: j, id }); S.awalBasi = true; pesan("Data dihapus."); tampil(); }); },
   kosongkanOpname: () => jumlahOpn() && konfirmasi("Kosongkan isian opname?", "Semua angka stok fisik yang belum disimpan akan dihapus.", "Kosongkan", async () => { S.opn = { tanggal: S.opn.tanggal, isi: {}, id: acak() }; simpanan.taruh("opname", null); isiOpname(); }),
   simpanOpname: () => {
     const o = S.opn, baris = Object.entries(o.isi).filter(([k, x]) => (x.fisik ?? "") !== "" && S.peta[k]).map(([kode, x]) => ({ kode, fisik: Number(x.fisik), sistem: O.stok[kode] || 0, catatan: x.catatan || "" }));
@@ -779,7 +833,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target; if (t.type !== "date" || !t.value) return;
-  if (t.dataset.r) { S.rentang = { ...S.rentang, [t.dataset.r]: t.value }; if (S.rentang.dari > S.rentang.sampai) S.rentang = { dari: t.value, sampai: t.value }; halAktif() === "laporan" ? tampil() : ($$("[data-r]").forEach(x => x.value = S.rentang[x.dataset.r]), riwayat(halAktif())); }
+  if (t.dataset.r) { S.rentang = { ...S.rentang, [t.dataset.r]: t.value }; if (S.rentang.dari > S.rentang.sampai) S.rentang = { dari: t.value, sampai: t.value }; halAktif() === "laporan" ? tampil() : ($$("[data-r]").forEach(x => x.value = S.rentang[x.dataset.r]), halAktif() === "pembelian" ? riwayatBeli() : riwayat(halAktif())); }
   else if (t.id === "tglK") setTanggal(t.value);
   else if (t.id === "tglO") { S.opn.tanggal = t.value; hitungOpname(true); muatStokOpname(); }
 });
@@ -799,7 +853,7 @@ document.addEventListener("keydown", e => {
       e.preventDefault(); C.pilih = Math.max(0, Math.min(C.hasil.length - 1, C.pilih + (e.key === "ArrowDown" ? 1 : -1)));
       $$("[data-n]", cb).forEach((d, i) => { d.setAttribute("aria-selected", i === C.pilih); if (i === C.pilih) d.scrollIntoView({ block: "nearest" }); });
     } else if (e.key === "Enter") { e.preventDefault(); pilihCb(C.pilih); }
-  } else if (s.e === "jumlah" && e.key === "Enter") { e.preventDefault(); +s.i === Ed.draf.baris.length - 1 ? tambahBaris() : $(`[data-i="${+s.i + 1}"][data-e="barang"]`, Ed.wadah).focus(); }
+  } else if ((s.e === "jumlah" || s.e === "harga") && e.key === "Enter") { e.preventDefault(); s.e === "jumlah" && Ed.jenis === "pembelian" ? $(`[data-i="${s.i}"][data-e="harga"]`, Ed.wadah).focus() : +s.i === Ed.draf.baris.length - 1 ? tambahBaris() : $(`[data-i="${+s.i + 1}"][data-e="barang"]`, Ed.wadah).focus(); }
   else if (s.of && e.key === "Enter") { const a = $$("[data-of]"); a[a.indexOf(e.target) + 1]?.focus(); }
 });
 // Menggulir tetikus di atas kotak angka tidak boleh mengubah isinya
