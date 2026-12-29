@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Stok Barang</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3fb8'/%3E%3Cpath d='M7 12l9-5 9 5v9l-9 5-9-5zM7 12l9 5 9-5M16 17v9' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --biru:#0b3fb8; --biru-tua:#082f8c; --biru-muda:#e9effc; --tinta:#16213a; --redup:#56617a;
+  --garis:#dbe1ec; --latar:#f4f6fa; --putih:#fff;
+  --hijau:#0f6b43; --hijau-muda:#e2f4ea; --kuning:#8a5200; --kuning-muda:#fdf0d6; --merah:#b3261e; --merah-muda:#fce9e7;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--latar);color:var(--tinta);font:400 15px/1.5 "Plus Jakarta Sans",system-ui,"Segoe UI",sans-serif}
+h1,h2,h3,p{margin:0}
+h1{font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:17px;font-weight:700;line-height:1.3}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #7ea2f5;outline-offset:1px}
+[hidden]{display:none!important}
+.redup{color:var(--redup)} .kecil{font-size:13px}
+
+/* Kerangka */
+#app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.sisi{background:var(--biru);color:#fff;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:20px 12px 14px;overflow:auto}
+.merek{font-weight:700;font-size:18px;line-height:1.25;padding:0 12px 18px}
+.sisi nav{display:grid;gap:2px}
+.sisi a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sisi a:hover{background:rgba(255,255,255,.12)}
+.sisi a[aria-current]{background:#fff;color:var(--biru);font-weight:700}
+.angka-nav{font-size:12px;font-weight:700;background:#ffd27a;color:#4a2c00;border-radius:20px;padding:1px 8px}
+.sisi .akun{margin-top:auto;padding-top:20px}
+.sisi .akun p{padding:0 12px 6px;font-size:13px}
+.sisi .akun button{background:none;border:0;color:#fff;width:100%;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:500}
+.sisi .akun button:hover{background:rgba(255,255,255,.12)}
+main{padding:28px 32px 80px;min-width:0;max-width:1320px;width:100%}
+.atas,.tirai{display:none}
+.kepala{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+.kepala p{color:var(--redup);margin-top:4px;max-width:68ch}
+.aksi{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* Tombol & isian */
+.t{border:1px solid var(--garis);background:#fff;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer;min-height:42px;white-space:nowrap}
+.t:hover{border-color:#a9b6d0;background:#fafbfe}
+.t.utama{background:var(--biru);border-color:var(--biru);color:#fff}
+.t.utama:hover{background:var(--biru-tua)}
+.t.bahaya{background:var(--merah);border-color:var(--merah);color:#fff}
+.t.kcl{min-height:34px;padding:5px 11px;font-size:13.5px}
+.t:disabled{opacity:.55;cursor:default}
+.polos{border:0;background:none;color:var(--biru);font-weight:600;cursor:pointer;padding:6px 8px;border-radius:6px}
+.polos:hover{background:var(--biru-muda)}
+.polos.merah{color:var(--merah)} .polos.merah:hover{background:var(--merah-muda)}
+input,select{background:#fff;border:1px solid #c3ccdc;border-radius:8px;padding:9px 11px;min-height:42px;width:100%;min-width:0}
+input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--biru)}
+input::placeholder{color:#727d94}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+label.isi{display:grid;gap:5px;font-weight:600;font-size:13.5px}
+label.isi input,label.isi select{font-weight:400;font-size:15px}
+label.cek{display:flex;gap:9px;align-items:center;font-weight:500}
+.medan{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.saring{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;align-items:end}
+.saring>*{flex:0 1 180px}
+.saring .cari{flex:1 1 240px;max-width:420px}
+
+/* Panel & tabel */
+.panel{background:#fff;border:1px solid var(--garis);border-radius:12px;margin-bottom:22px}
+.panel>.isi-panel{padding:18px 20px}
+.panel>header{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--garis)}
+.gulir{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;font-weight:600;color:var(--redup);text-align:left;white-space:nowrap;padding:10px 12px;border-bottom:1px solid var(--garis);background:#fafbfd}
+td{padding:10px 12px;border-bottom:1px solid #e9edf4;vertical-align:top}
+tr:last-child>td{border-bottom:0}
+th:first-child,td:first-child{padding-left:20px} th:last-child,td:last-child{padding-right:20px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k{white-space:nowrap}
+td b{font-weight:600}
+td .sub{display:block;color:var(--redup);font-size:13px}
+.lencana{display:inline-block;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.l-hijau{background:var(--hijau-muda);color:var(--hijau)} .l-kuning{background:var(--kuning-muda);color:var(--kuning)}
+.l-merah{background:var(--merah-muda);color:var(--merah)} .l-biru{background:var(--biru-muda);color:var(--biru)} .l-abu{background:#edf0f5;color:var(--redup)}
+.minus{color:var(--merah);font-weight:600} .plus{color:var(--hijau);font-weight:600}
+.kosong{padding:30px 20px;text-align:center;color:var(--redup)}
+.kosong .t{margin-top:12px}
+.dua{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
+.ajak{background:var(--biru-muda);border:1px solid #c6d6f8;border-radius:12px;padding:16px 20px;margin-bottom:22px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+
+/* Editor banyak baris */
+.ed{padding:6px 20px 16px}
+.ed-b{display:grid;gap:8px 10px;padding:10px 0;border-bottom:1px solid #e9edf4;align-items:start}
+.ed-j{color:var(--redup);font-weight:600;font-size:13px;padding:8px 0;align-items:end}
+.ed.mutasi .ed-b{grid-template-columns:minmax(200px,3fr) 110px 120px 80px minmax(120px,2fr) 40px}
+.ed.butuh .ed-b{grid-template-columns:minmax(100px,1.2fr) minmax(90px,1fr) minmax(190px,2.4fr) 100px 110px 128px minmax(100px,1.2fr) 40px}
+.ed-b .baca{padding-top:10px}
+.ed-b .baca.n{padding-right:4px}
+.ed-b .nm{display:none}
+.x{border:0;background:none;cursor:pointer;width:40px;height:42px;border-radius:8px;color:var(--redup);font-size:20px;line-height:1}
+.x:hover{background:var(--merah-muda);color:var(--merah)}
+.ed-kaki{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:0 20px 18px}
+#cb{position:fixed;z-index:50;background:#fff;border:1px solid #b9c4d9;border-radius:10px;box-shadow:0 10px 28px rgba(16,30,66,.18);max-height:290px;overflow:auto;padding:4px}
+#cb div{padding:8px 10px;border-radius:7px;cursor:pointer;display:flex;justify-content:space-between;gap:14px}
+#cb div[aria-selected=true]{background:var(--biru-muda)}
+#cb small{color:var(--redup);display:block}
+#cb p{padding:10px;color:var(--redup)}
+
+/* Kalender mingguan kebutuhan */
+.minggu{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr)) 44px;gap:8px;margin-bottom:22px}
+.minggu button{background:#fff;border:1px solid var(--garis);border-radius:10px;cursor:pointer;padding:10px 6px;display:grid;justify-items:center;gap:1px;min-width:0}
+.minggu button:hover{border-color:var(--biru)}
+.minggu .hr{font-size:13px;color:var(--redup)} .minggu .tg{font-size:20px;font-weight:700;line-height:1.2} .minggu .jm{font-size:12.5px;font-weight:600;white-space:nowrap}
+.minggu .kos .jm{color:var(--kuning)} .minggu .ada .jm{color:var(--hijau)} .minggu .nanti .jm{color:var(--redup)}
+.minggu .pilih{background:var(--biru);border-color:var(--biru)} .minggu .pilih span{color:#fff!important}
+.minggu .geser{align-content:center;font-size:22px;color:var(--biru);padding:0}
+.tab{display:flex;gap:4px;overflow-x:auto;padding:3px 0;margin-bottom:14px}
+.tab button{border:0;background:none;padding:9px 13px;border-radius:8px;font-weight:600;color:var(--redup);cursor:pointer;white-space:nowrap}
+.tab button[aria-pressed=true]{background:var(--biru-muda);color:var(--biru)}
+
+/* Dialog, pesan, login */
+dialog{border:0;border-radius:14px;padding:0;width:min(600px,calc(100vw - 28px));color:inherit;box-shadow:0 24px 60px rgba(10,22,54,.3)}
+dialog::backdrop{background:rgba(12,24,58,.45)}
+dialog form{padding:22px 24px;display:grid;gap:16px}
+.kaki{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.galat{background:var(--merah-muda);color:var(--merah);border-radius:8px;padding:10px 13px;font-weight:500;overflow-wrap:anywhere}
+#pesan{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--tinta);color:#fff;padding:12px 18px;border-radius:10px;font-weight:500;max-width:min(560px,calc(100vw - 28px));box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#pesan.salah{background:var(--merah)}
+#sibuk{position:fixed;inset:0 0 auto 0;height:3px;z-index:70;background:#ffd27a;transform-origin:left;animation:jalan 1.4s ease-in-out infinite}
+@keyframes jalan{0%{transform:scaleX(0)}60%{transform:scaleX(.8)}100%{transform:scaleX(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){#sibuk{animation:none}}
+.masuk{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--biru)}
+.masuk form,.masuk .kartu{background:#fff;border-radius:16px;padding:30px;width:min(410px,100%);display:grid;gap:16px}
+.masuk ol{margin:0;padding-left:20px;display:grid;gap:6px}
+code{background:#edf0f5;border-radius:5px;padding:1px 5px;font-size:.92em}
+.kop{display:none}
+
+@media (max-width:1080px){.dua{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){
+  #app{display:block}
+  .atas{display:flex;position:sticky;top:0;z-index:30;background:var(--biru);color:#fff;align-items:center;gap:10px;padding:8px 12px;font-weight:700}
+  .atas button{background:none;border:0;color:#fff;width:44px;height:44px;cursor:pointer;display:grid;place-items:center}
+  .sisi{position:fixed;z-index:40;inset:0 auto 0 0;width:270px;height:100dvh;transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s}
+  .buka .sisi{transform:none;visibility:visible}
+  .buka .tirai{display:block;position:fixed;inset:0;background:rgba(12,24,58,.5);z-index:35}
+  main{padding:18px 14px 90px}
+  h1{font-size:21px}
+  input,select,label.isi input,label.isi select{font-size:16px}
+  th:first-child,td:first-child{padding-left:14px} th:last-child,td:last-child{padding-right:14px}
+  .panel>header,.panel>.isi-panel{padding-left:14px;padding-right:14px}
+  .ed{padding:0 14px 14px} .ed-kaki{padding:0 14px 16px} .ed-kaki .t{flex:1}
+  .ed-j{display:none!important}
+  .ed.mutasi .ed-b,.ed.butuh .ed-b{grid-template-columns:1fr 1fr;padding:14px 0}
+  .ed-b .lebar{grid-column:1/-1}
+  .ed-b .nm{display:block;font-size:13px;color:var(--redup);font-weight:600;margin-bottom:3px}
+  .ed-b .baca{padding-top:0} .ed-b .baca.n{text-align:left}
+  .x{width:100%;font-size:14px;font-weight:600;color:var(--merah);border:1px solid var(--garis);align-self:end}
+  .x::after{content:" Hapus baris"}
+  .minggu{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .minggu .geser{grid-row:2;grid-column:span 3;min-height:42px} .minggu .geser:last-child{grid-column:5/8}
+  .minggu button{padding:8px 2px;border-radius:8px} .minggu .tg{font-size:17px} .minggu .hr,.minggu .jm{font-size:12px}
+  .jm .pjg{display:none}
+  .brg{min-width:150px}
+  /* Tabel yang sering diisi dari HP berubah menjadi kartu */
+  .kartu,.kartu tbody{display:block} .kartu thead{display:none}
+  .kartu tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 12px;padding:14px;border-bottom:1px solid var(--garis)}
+  .kartu tr:last-child{border-bottom:0}
+  .kartu td,.kartu td:first-child,.kartu td:last-child{display:block;padding:0;border:0;text-align:left;min-width:0}
+  .kartu td::before{content:attr(data-l);display:block;font-size:13px;color:var(--redup);font-weight:600}
+  .kartu td[data-l=""]::before,.kartu td.brg::before,.kartu td.lebar::before{display:none}
+  .kartu td.brg,.kartu td.lebar,.kartu td[data-l=""],.kartu td[data-l=Keterangan]{grid-column:1/-1}
+  .kartu td[data-l=Lokasi]{grid-column:1/-1} .kartu td[data-l=Lokasi]::before{display:inline;content:"Lokasi: ";font-weight:400}
+  .kartu td[data-l=""] .polos{padding:8px 14px;border:1px solid var(--garis);margin-right:6px}
+  .kartu input[type=number]{width:100%!important}
+}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  .sisi,.atas,.jangan-cetak,#pesan,#sibuk{display:none!important}
+  #app{display:block} body,main{background:#fff;padding:0;max-width:none;font-size:11px}
+  .kepala{display:none} .kop{display:block;margin-bottom:12px} .kop h1{font-size:18px}
+  .panel{border:0;border-radius:0} .gulir{overflow:visible}
+  th,td,th:first-child,td:first-child,th:last-child,td:last-child,tr:last-child>td{padding:4px 6px;border:1px solid #999} thead{display:table-header-group} tr{break-inside:avoid}
+  .lencana{padding:0;background:none}
+}
+</style>
+</head>
+<body>
+<div id="akar"></div>
+<dialog id="dlg"></dialog>
+<div id="cb" role="listbox" hidden></div>
+<div id="pesan" role="status" aria-live="polite" hidden></div>
+<div id="sibuk" hidden></div>
+<script src="config.js"></script>
+<script>
+"use strict";
+/* ============ ALAT BANTU ============ */
+const $ = (s, a = document) => a.querySelector(s), $$ = (s, a = document) => [...a.querySelectorAll(s)];
+const akar = $("#akar"), dlg = $("#dlg"), cb = $("#cb");
+const API = String(window.API_URL || "").trim(), NAMA = String(window.NAMA_USAHA || "Stok Barang").trim();
+const h = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }), num = n => fmt.format(n || 0);
+const bulat = n => Math.round(n * 1000) / 1000 || 0;
+const tgl = (t, o = { day: "numeric", month: "short", year: "numeric" }) => t ? new Intl.DateTimeFormat("id-ID", { timeZone: "UTC", ...o }).format(new Date(t + "T00:00:00Z")) : "";
+const tglPanjang = t => tgl(t, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const geser = (t, n) => new Date(Date.parse(t + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const acak = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, "0")).join("");
+const simpanan = {
+  ambil(k) { try { return JSON.parse(localStorage.getItem("stok:" + k)); } catch { return null; } },
+  taruh(k, v) { try { v == null ? localStorage.removeItem("stok:" + k) : localStorage.setItem("stok:" + k, JSON.stringify(v)); } catch {} }
+};
+const KATEGORI = ["Aksesoris", "Kain", "Benang", "Kemasan", "Lainnya"], SATUAN = ["pcs", "lusin", "gross", "set", "meter", "yard", "roll", "cones", "kg", "pack", "box"];
+
+const S = { token: simpanan.ambil("token"), akun: null, barang: [], peta: {}, hariIni: "", awal: null, draf: {}, rentang: null, lap: null, lapTab: "mutasi", tglK: "" };
+let sibuk = 0, waktuPesan, nomorTampil = 0;
+
+function pesan(t, salah) {
+  const p = $("#pesan"); p.textContent = t; p.className = salah ? "salah" : ""; p.hidden = false;
+  clearTimeout(waktuPesan); waktuPesan = setTimeout(() => p.hidden = true, salah ? 8000 : 3500);
+}
+class Galat extends Error { constructor(p, kode) { super(p); this.kode = kode; } }
+
+async function api(aksi, data = {}, idReq) {
+  sibuk++; $("#sibuk").hidden = false;
+  try {
+    let j;
+    try {
+      // text/plain supaya browser tidak mengirim preflight, yang tidak didukung Apps Script
+      const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(aksi === "login" ? { aksi, ...data } : { aksi, token: S.token, idReq, data }) });
+      j = JSON.parse(await r.text());
+    } catch {
+      throw new Galat(navigator.onLine === false ? "Tidak ada koneksi internet. Data belum tersimpan, coba lagi." :
+        "Server tidak bisa dihubungi. Periksa internet, URL di config.js, dan akses Web App harus \"Siapa saja\".", "JARINGAN");
+    }
+    if (!j.ok) {
+      if (j.kode === "LOGIN") { S.token = null; simpanan.taruh("token", null); if (dlg.open) dlg.close(); layarLogin(j.pesan); }
+      throw new Galat(j.pesan || "Terjadi kesalahan.", j.kode);
+    }
+    if (j.barang) pakaiBarang(j.barang);
+    if (j.token) { S.token = j.token; simpanan.taruh("token", j.token); }
+    return j;
+  } finally { if (--sibuk === 0) $("#sibuk").hidden = true; }
+}
+function pakaiBarang(b) {
+  S.barang = b.sort((x, y) => x.nama.localeCompare(y.nama, "id"));
+  S.peta = Object.fromEntries(b.map(x => [x.kode, x]));
+  gambarNav();
+}
+const boleh = n => ({ lihat: 1, staf: 2, admin: 3 }[S.akun?.peran] || 0) >= n;
+const tipis = b => b.aktif !== "Tidak" && b.stok <= b.stokMin && (b.stokMin > 0 || b.stok <= 0);
+const statusStok = b => b.aktif === "Tidak" ? ["abu", "Tidak aktif"] : b.stok <= 0 ? ["merah", "Habis"] : tipis(b) ? ["kuning", "Menipis"] : ["hijau", "Aman"];
+const lencana = ([w, t]) => `<span class="lencana l-${w}">${h(t)}</span>`;
+const bolehHapus = r => boleh(3) || (boleh(2) && r.oleh === S.akun.username && String(r.waktu).slice(0, 10) === S.hariIni);
+
+/** Tombol dinonaktifkan selama menunggu server supaya tidak terklik dua kali. */
+async function kerjakan(tombol, fn) {
+  if (tombol?.disabled) return;
+  const lama = tombol?.innerHTML;
+  if (tombol) { tombol.disabled = true; tombol.textContent = "Memproses…"; }
+  try { return await fn(); }
+  catch (e) {
+    if (!(e instanceof Galat)) console.error(e);
+    if (e.kode === "LOGIN") return;
+    const g = dlg.open && $(".galat", dlg);
+    if (g) { g.textContent = e.message; g.hidden = false; } else pesan(e.message, true);
+  } finally { if (tombol?.isConnected) { tombol.disabled = false; tombol.innerHTML = lama; } }
+}
+function bukaDialog(isi, kirim) {
+  dlg.innerHTML = `<form method="dialog">${isi}<div class="galat" role="alert" hidden></div>
+    <div class="kaki"><button type="button" class="t" data-a="tutupDlg">Batal</button><button class="t utama" data-kirim>${h(kirim.label)}</button></div></form>`;
+  if (kirim.bahaya) $("[data-kirim]", dlg).className = "t bahaya";
+  $("form", dlg).onsubmit = e => {
+    e.preventDefault(); $(".galat", dlg).hidden = true;
+    kerjakan($("[data-kirim]", dlg), async () => { if (await kirim.fn(Object.fromEntries(new FormData(e.target))) !== "biarkan" && dlg.open) dlg.close(); });
+  };
+  dlg.showModal();
+}
+const konfirmasi = (judul, teks, label, fn, bahaya = true) => bukaDialog(`<h2>${h(judul)}</h2><p>${h(teks)}</p>`, { label, fn, bahaya });
+const pilihan = (arr, v) => arr.map(([a, b]) => `<option value="${h(a)}"${a === v ? " selected" : ""}>${h(b)}</option>`).join("");
+const isian = (label, nama, v = "", attr = "") => `<label class="isi">${label}<input name="${nama}" value="${h(v)}" ${attr}></label>`;
+const kepala = (j, p, aksi = "") => `<div class="kepala"><div><h1>${j}</h1>${p ? `<p>${p}</p>` : ""}</div><div class="aksi jangan-cetak">${aksi}</div></div>`;
+/** kolom: [judul, fungsi isi HTML, kelas] */
+function tabel(kolom, baris, kosong, kartu = "") {
+  if (!baris.length) return `<div class="kosong">${kosong}</div>`;
+  return `<div class="gulir"><table class="${kartu}"><thead><tr>${kolom.map(k => `<th class="${k[2] || ""}">${k[0]}</th>`).join("")}</tr></thead><tbody>${
+    baris.map(r => `<tr>${kolom.map(k => `<td class="${k[2] || ""}"${kartu ? ` data-l="${h(k[0])}"` : ""}>${k[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const kolBarang = ["Barang", r => `<b>${h(r.nama)}</b><span class="sub">${h(r.kode)}</span>`, "brg"];
+const qty = f => r => `${num(r[f])} <span class="redup kecil">${h(r.satuan)}</span>`;
+const selisih = n => `<span class="${n < 0 ? "minus" : n > 0 ? "plus" : ""}">${n > 0 ? "+" : ""}${num(n)}</span>`;
+
+/* ============ LOGIN & KERANGKA ============ */
+function layarLogin(galat) {
+  document.title = NAMA;
+  if (!/^https?:\/\//.test(API)) {
+    akar.innerHTML = `<div class="masuk"><div class="kartu"><h1>Belum tersambung ke Spreadsheet</h1>
+      <p>Aplikasi sudah tampil, tinggal disambungkan:</p>
+      <ol><li>Deploy <code>Code.gs</code> sebagai Web App di Apps Script.</li><li>Salin URL yang berakhiran <code>/exec</code>.</li>
+      <li>Tempel ke <code>API_URL</code> di file <code>config.js</code> pada GitHub, lalu Commit.</li></ol></div></div>`;
+    return;
+  }
+  akar.innerHTML = `<div class="masuk"><form><h1>${h(NAMA)}</h1>
+    ${galat ? `<div class="galat" role="alert">${h(galat)}</div>` : ""}
+    ${isian("Username", "username", "", 'autocomplete="username" autocapitalize="none" required')}
+    ${isian("Password", "sandi", "", 'type="password" autocomplete="current-password" required')}
+    <button class="t utama">Masuk</button></form></div>`;
+  const f = $("form", akar);
+  f.onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f)), b = $("button", f);
+    b.disabled = true; b.textContent = "Memeriksa…";
+    api("login", d).then(mulai).catch(x => { layarLogin(x.message); $("[name=username]", akar).value = d.username; $("[name=sandi]", akar).focus(); });
+  };
+  $("input", f).focus();
+}
+const HAL = {
+  ringkasan: ["Ringkasan", halRingkasan], barang: ["Data Barang", halBarang], masuk: ["Barang Masuk", () => halMutasi("masuk")],
+  keluar: ["Barang Keluar", () => halMutasi("keluar")], kebutuhan: ["Kebutuhan Aksesoris", halKebutuhan],
+  opname: ["Stock Opname", halOpname], laporan: ["Laporan", halLaporan], pengguna: ["Pengguna", halPengguna, 3]
+};
+async function mulai() {
+  if (!S.token || !API) return layarLogin();
+  if (!S.akun) akar.innerHTML = `<div class="masuk"><div class="kartu"><h1>${h(NAMA)}</h1><p>Memuat data…</p></div></div>`;
+  try { await muatAwal(); } catch (e) {
+    if (e.kode === "LOGIN") return;
+    akar.innerHTML = `<div class="masuk"><div class="kartu"><h1>Data belum bisa dimuat</h1><p class="galat">${h(e.message)}</p>
+      <button class="t utama" data-a="ulang">Coba lagi</button><button class="t" data-a="keluarAkun">Keluar</button></div></div>`;
+    return;
+  }
+  akar.innerHTML = `<div id="app"><div class="atas"><button data-a="menu" aria-label="Buka menu"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h16M3 11h16M3 16h16"/></svg></button><span>${h(NAMA)}</span></div>
+    <aside class="sisi"><div class="merek">${h(NAMA)}</div><nav aria-label="Menu utama"></nav>
+    <div class="akun"><p>${h(S.akun.nama)}<br>${{ admin: "Admin", staf: "Staf", lihat: "Hanya lihat" }[S.akun.peran]}</p><button data-a="gantiSandi">Ganti password</button><button data-a="keluarAkun">Keluar</button></div></aside>
+    <div class="tirai" data-a="menu"></div><main id="isi" tabindex="-1"></main></div>`;
+  tampil();
+}
+async function muatAwal() {
+  const j = await api("awal"), kemarin = S.hariIni; S.awal = j; S.akun = j.akun; S.hariIni = j.hariIni; S.muatPada = new Date().toDateString();
+  // Bila aplikasi dibiarkan terbuka sampai ganti hari, tanggal bawaan ikut maju
+  if (kemarin && kemarin !== j.hariIni) {
+    if (S.tglK === kemarin) S.tglK = j.hariIni; if (S.rentang?.sampai === kemarin) S.rentang.sampai = j.hariIni;
+    for (const k of ["masuk", "keluar"]) if (S.draf[k] && !terisi(S.draf[k]).length) delete S.draf[k];
+    if (S.opn && !jumlahOpn()) S.opn = null;
+  }
+  S.tglK ||= j.hariIni;
+  S.rentang ||= { dari: j.hariIni.slice(0, 8) + "01", sampai: j.hariIni };
+}
+const halAktif = () => { const k = location.hash.slice(1); return HAL[k] && boleh(HAL[k][2] || 1) ? k : "ringkasan"; };
+function gambarNav() {
+  const n = $(".sisi nav"); if (!n) return;
+  const a = halAktif(), t = S.barang.filter(tipis).length;
+  n.innerHTML = Object.entries(HAL).filter(([, v]) => boleh(v[2] || 1)).map(([k, v]) =>
+    `<a href="#${k}"${k === a ? ' aria-current="page"' : ""}>${v[0]}${k === "barang" && t ? `<span class="angka-nav" title="${t} barang menipis atau habis">${t}</span>` : ""}</a>`).join("");
+}
+function tampil() {
+  if (!$("#isi")) return;
+  $("#app").classList.remove("buka"); tutupCb(); nomorTampil++;
+  gambarNav(); document.title = HAL[halAktif()][0] + " · " + NAMA;
+  HAL[halAktif()][1]();
+}
+/** Memuat data lalu menggambar, tetapi batal bila pengguna sudah pindah halaman. */
+async function muatKe(wadah, janji, gambar) {
+  const n = nomorTampil;
+  try { const j = await janji(); if (n === nomorTampil && wadah.isConnected) gambar(j); }
+  catch (e) { if (!(e instanceof Galat)) console.error(e); if (n === nomorTampil && wadah.isConnected) wadah.innerHTML = `<div class="kosong">${h(e.message)}<br><button class="t" data-a="segarkan">Coba lagi</button></div>`; }
+}
+const MEMUAT = `<div class="kosong">Memuat data…</div>`;
+addEventListener("hashchange", () => { tampil(); scrollTo(0, 0); });
+
+/* ============ RINGKASAN ============ */
+function halRingkasan(segar = true) {
+  const a = S.awal, m = a.masukHariIni, k = a.keluarHariIni, tp = S.barang.filter(tipis).sort((x, y) => x.stok - x.stokMin - (y.stok - y.stokMin));
+  const gerak = [...m.map(r => ({ ...r, j: 1 })), ...k.map(r => ({ ...r, j: -1 }))].sort((x, y) => x.waktu < y.waktu ? 1 : -1);
+  $("#isi").innerHTML = kepala("Ringkasan", `${tglPanjang(S.hariIni)}. ${S.barang.filter(b => b.aktif !== "Tidak").length} barang aktif, ${m.length} barang masuk dan ${k.length} barang keluar hari ini.`,
+    `<button class="t" data-a="segarkan">Muat ulang</button>`) +
+  (!S.barang.length ? `<div class="ajak"><div><h2>Mulai dari Data Barang</h2><p>Tambahkan barang satu per satu atau impor sekaligus dari Excel.</p></div><a class="t utama" style="text-decoration:none" href="#barang">Isi Data Barang</a></div>` :
+   !a.jumlahKebutuhanHariIni && boleh(2) ? `<div class="ajak"><div><h2>Kebutuhan aksesoris hari ini belum diisi</h2><p>Catat aksesoris yang dibutuhkan setiap SPK atau line hari ini.</p></div><button class="t utama" data-a="isiHariIni">Isi sekarang</button></div>` : "") +
+  `<div class="dua"><section class="panel"><header><h2>Stok menipis atau habis</h2></header>${tabel([kolBarang, ["Stok", qty("stok"), "n"], ["Minimum", r => num(r.stokMin), "n"], ["Status", r => lencana(statusStok(r))]], tp.slice(0, 12), "Semua stok masih di atas batas minimum.")}
+    ${tp.length > 12 ? `<div class="isi-panel"><button class="polos" data-a="lihatTipis">Lihat semua (${tp.length})</button></div>` : ""}</section>
+  <section class="panel"><header><h2>Kebutuhan belum terpenuhi</h2><span class="redup kecil">30 hari terakhir</span></header>${tabel([["Tanggal", r => `<button class="polos" style="padding:0" data-a="bukaTanggal" data-t="${r.tanggal}">${tgl(r.tanggal, { day: "numeric", month: "short" })}</button>`, "k"],
+    ["Aksesoris", r => `<b>${h(r.nama)}</b><span class="sub">${h([r.spk, r.bagian].filter(Boolean).join(" · "))}</span>`], ["Sisa", r => `${num(bulat(r.jumlah - r.sudah))} <span class="redup kecil">${h(r.satuan)}</span>`, "n"], ["Stok", r => num(S.peta[r.kode]?.stok), "n"]], a.kebutuhanTerbuka.slice(0, 12), "Tidak ada kebutuhan yang tertunda.")}
+    ${a.kebutuhanTerbuka.length > 12 ? `<div class="isi-panel redup kecil">dan ${a.kebutuhanTerbuka.length - 12} kebutuhan lain</div>` : ""}</section></div>
+  <section class="panel"><header><h2>Keluar masuk hari ini</h2></header>${tabel([["Jam", r => h(r.waktu.slice(11, 16)), "k"], ["Jenis", r => lencana(r.j > 0 ? ["hijau", "Masuk"] : ["biru", "Keluar"])], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Supplier / tujuan", r => h(r.supplier || r.tujuan || "")], ["Oleh", r => h(r.oleh)]], gerak, "Belum ada barang masuk atau keluar hari ini.")}</section>`;
+  if (segar && S.awalBasi) { S.awalBasi = false; const n = nomorTampil; muatAwal().then(() => n === nomorTampil && halRingkasan(false)).catch(() => { S.awalBasi = true; }); }
+}
+
+/* ============ DATA BARANG ============ */
+const F = { q: "", kat: "", st: "", semua: false };
+const kategoriAda = () => [...new Set(S.barang.map(b => b.kategori).filter(Boolean))].sort();
+function halBarang() {
+  $("#isi").innerHTML = kepala("Data Barang", "Seluruh barang beserta stok terkini. Stok dihitung otomatis dari barang masuk, keluar, dan opname.",
+    `<button class="t" data-a="unduhBarang">Unduh Excel</button>` + (boleh(2) ? `<button class="t" data-a="impor">Impor Excel</button><button class="t utama" data-a="barangBaru">Tambah barang</button>` : "")) +
+  `<div class="saring"><input class="cari" type="search" data-f="q" placeholder="Cari kode, nama, atau lokasi" aria-label="Cari barang" value="${h(F.q)}">
+    <select data-f="kat" aria-label="Kategori">${pilihan([["", "Semua kategori"], ...kategoriAda().map(k => [k, k])], F.kat)}</select>
+    <select data-f="st" aria-label="Status">${pilihan([["", "Semua status"], ["Aman", "Aman"], ["Menipis", "Menipis"], ["Habis", "Habis"], ["Tidak aktif", "Tidak aktif"]], F.st)}</select></div>
+  <section class="panel" id="tb"></section>`;
+  isiBarang();
+}
+function isiBarang() {
+  const q = F.q.toLowerCase(), d = S.barang.filter(b => (!q || `${b.kode} ${b.nama} ${b.lokasi}`.toLowerCase().includes(q)) && (!F.kat || b.kategori === F.kat) && (!F.st || statusStok(b)[1] === F.st));
+  const pot = F.semua ? d : d.slice(0, 200);
+  $("#tb").innerHTML = tabel([["Kode", r => h(r.kode), "k"], ["Nama barang", r => `<b>${h(r.nama)}</b>${r.catatan ? `<span class="sub">${h(r.catatan)}</span>` : ""}`], ["Kategori", r => h(r.kategori)], ["Lokasi", r => h(r.lokasi)],
+    ["Stok", r => `<b>${num(r.stok)}</b> <span class="redup kecil">${h(r.satuan)}</span>`, "n"], ["Minimum", r => num(r.stokMin), "n"], ["Status", r => lencana(statusStok(r))],
+    ...(boleh(2) ? [["", r => `<button class="polos" data-a="ubahBarang" data-k="${h(r.kode)}">Ubah</button>`, "n"]] : [])], pot,
+    S.barang.length ? "Tidak ada barang yang cocok dengan pencarian." : "Belum ada barang. Tambah satu per satu atau impor dari Excel.") +
+    (d.length > pot.length ? `<div class="isi-panel"><button class="polos" data-a="semuaBarang">Tampilkan semua ${d.length} barang</button></div>` : "");
+}
+function dialogBarang(b) {
+  const baru = !b; b ||= { stokAwal: "", stokMin: "", aktif: "Ya" };
+  const dl = (id, a) => `<datalist id="${id}">${[...new Set(a)].filter(Boolean).map(x => `<option value="${h(x)}">`).join("")}</datalist>`;
+  bukaDialog(`<h2>${baru ? "Tambah barang" : "Ubah " + h(b.nama)}</h2><div class="medan">
+    ${isian("Kode barang", "kode", b.kode, baru ? 'placeholder="Kosongkan untuk otomatis" maxlength="40"' : "readonly")}
+    ${isian("Nama barang", "nama", b.nama, 'required maxlength="150"')}
+    ${isian("Kategori", "kategori", b.kategori, 'list="dk" maxlength="60"')}${isian("Satuan", "satuan", b.satuan, 'list="ds" required maxlength="20"')}
+    ${isian("Lokasi / rak", "lokasi", b.lokasi, 'maxlength="60"')}${isian("Stok awal", "stokAwal", b.stokAwal, 'type="number" min="0" step="any" inputmode="decimal"')}
+    ${isian("Stok minimum", "stokMin", b.stokMin, 'type="number" min="0" step="any" inputmode="decimal"')}${isian("Catatan", "catatan", b.catatan, 'maxlength="300"')}</div>
+    ${baru ? "" : `<label class="cek"><input type="checkbox" name="aktif" value="Ya"${b.aktif !== "Tidak" ? " checked" : ""}>Aktif (muncul di pilihan transaksi)</label>
+      ${boleh(3) ? `<div><button type="button" class="polos merah" data-a="hapusBarang" data-k="${h(b.kode)}">Hapus barang ini</button></div>` : ""}`}
+    ${dl("dk", [...KATEGORI, ...kategoriAda()])}${dl("ds", [...SATUAN, ...S.barang.map(x => x.satuan)])}`,
+    { label: baru ? "Simpan barang" : "Simpan perubahan", fn: async d => {
+      if (!baru && !d.aktif) d.aktif = "Tidak";
+      await api("simpanBarang", { baru, barang: d }, acak()); pesan("Barang tersimpan."); halBarang();
+    } });
+}
+
+/* Excel */
+let janjiXlsx;
+const xlsx = () => janjiXlsx ||= new Promise((ya, tidak) => {
+  const s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.crossOrigin = "anonymous";
+  s.integrity = "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw";
+  s.onload = () => ya(window.XLSX); s.onerror = () => { janjiXlsx = null; tidak(new Galat("Alat Excel gagal dimuat. Periksa koneksi internet.")); };
+  document.head.append(s);
+});
+async function unduhExcel(nama, lembar) {
+  const X = await xlsx(), wb = X.utils.book_new();
+  for (const [judul, isi] of lembar) {
+    const ws = X.utils.aoa_to_sheet(isi);
+    ws["!cols"] = isi[0].map((_, i) => ({ wch: Math.min(40, Math.max(...isi.slice(0, 200).map(r => String(r[i] ?? "").length)) + 2) }));
+    X.utils.book_append_sheet(wb, ws, judul);
+  }
+  X.writeFile(wb, nama);
+}
+const KOL_IMPOR = [["kode", "Kode", ["kode", "kodebarang", "sku"]], ["nama", "Nama Barang", ["namabarang", "nama", "barang"]], ["kategori", "Kategori", ["kategori", "jenis"]], ["satuan", "Satuan", ["satuan", "unit", "uom"]],
+  ["lokasi", "Lokasi / Rak", ["lokasirak", "lokasi", "rak"]], ["stokAwal", "Stok Awal", ["stokawal", "stok", "stock", "jumlah", "qty"]], ["stokMin", "Stok Minimum", ["stokminimum", "stokmin", "minimum", "min"]], ["catatan", "Catatan", ["catatan", "keterangan"]]];
+/** Teks angka gaya Indonesia: "1.500" = 1500, "2,5" = 2.5 */
+function angkaTeks(v) {
+  if (typeof v === "number") return v;
+  let s = String(v ?? "").trim(); if (!s) return 0;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, ""); return Number(s.replace(",", "."));
+}
+function dialogImpor() {
+  bukaDialog(`<h2>Impor barang dari Excel</h2><p>Baris pertama berisi judul kolom. Kolom wajib: <b>Nama Barang</b> dan <b>Satuan</b>. Kode yang kosong dibuat otomatis.</p>
+    <div><button type="button" class="t" data-a="contohExcel">Unduh contoh file</button></div>
+    <label class="isi">File Excel atau CSV<input type="file" name="file" accept=".xlsx,.xls,.csv" required></label>
+    <label class="cek"><input type="checkbox" name="perbarui">Perbarui barang yang sudah ada (stok awal tidak ikut berubah)</label>`,
+    { label: "Impor", fn: async d => {
+      const X = await xlsx(); let isi;
+      try { const wb = X.read(await d.file.arrayBuffer()); isi = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: true }); }
+      catch { throw new Galat("File tidak bisa dibaca. Simpan ulang sebagai .xlsx lalu coba lagi."); }
+      const rapi = v => String(v).toLowerCase().replace(/[^a-z]/g, "");
+      const j = isi.slice(0, 10).findIndex(r => r.some(c => KOL_IMPOR[1][2].slice(0, 2).includes(rapi(c))));
+      if (j < 0) throw new Galat("Judul kolom \"Nama Barang\" tidak ditemukan. Pakai contoh file agar susunannya sesuai.");
+      const letak = {}; const judul = isi[j].map(rapi);
+      KOL_IMPOR.forEach(([k, , alias]) => { for (const a of alias) if (letak[k] === undefined && judul.includes(a)) letak[k] = judul.indexOf(a); });
+      const daftar = isi.slice(j + 1).map((r, i) => {
+        const o = { baris: i + j + 2 }; KOL_IMPOR.forEach(([k]) => o[k] = letak[k] === undefined ? "" : r[letak[k]]);
+        o.stokAwal = angkaTeks(o.stokAwal); o.stokMin = angkaTeks(o.stokMin);
+        if (Number.isNaN(o.stokAwal)) o.stokAwal = "x"; if (Number.isNaN(o.stokMin)) o.stokMin = "x";
+        return o;
+      }).filter(o => String(o.nama).trim() || String(o.kode).trim());
+      const r = await api("imporBarang", { daftar, perbarui: !!d.perbarui }, acak());
+      halBarang(); dlg.close();
+      if (r.sudahTersimpan) return pesan("Impor sudah tersimpan.");
+      const t = `${r.baru} barang baru, ${r.diperbarui} diperbarui, ${r.dilewati} dilewati karena sudah ada.`;
+      if (!r.salah.length) return pesan(t);
+      dlg.innerHTML = `<form method="dialog"><h2>Impor selesai, ${r.salah.length} baris perlu diperbaiki</h2><p>${t}</p><div style="max-height:260px;overflow:auto">${r.salah.map(x => `<p class="kecil">${h(x)}</p>`).join("")}</div><div class="kaki"><button class="t utama">Tutup</button></div></form>`;
+      dlg.showModal(); return "biarkan";
+    } });
+}
+
+/* ============ EDITOR BANYAK BARIS ============ */
+const barisKosong = (p = {}) => ({ spk: p.spk || "", bagian: p.bagian || "", kode: "", teks: "", jumlah: "", catatan: "" });
+function drafKu(kunci) { return S.draf[kunci] ||= { id: acak(), baris: [barisKosong()], kepala: {} }; }
+const terisi = d => d.baris.filter(r => r.kode || r.teks.trim() || r.jumlah !== "");
+let Ed = null; // editor yang sedang tampil
+function gambarEditor(ed, fokus) {
+  Ed = ed; const b = ed.jenis === "kebutuhan";
+  ed.wadah.className = "ed " + (b ? "butuh" : "mutasi");
+  ed.wadah.innerHTML = `<div class="ed-b ed-j">${(b ? ["No. SPK / artikel", "Bagian / line", "Aksesoris", '<span class="n" style="display:block">Stok</span>', '<span class="n" style="display:block">Kebutuhan</span>', "Status", "Catatan", ""] : ["Barang", '<span class="n" style="display:block">Stok</span>', '<span class="n" style="display:block">Jumlah</span>', "Satuan", "Catatan", ""]).map(x => `<div>${x}</div>`).join("")}</div>` +
+  ed.draf.baris.map((r, i) => {
+    const teks = (f, l, k = "") => `<div class="${k}"><span class="nm">${l}</span><input data-i="${i}" data-e="${f}" value="${h(r[f])}" aria-label="${l}, baris ${i + 1}" maxlength="${f === "catatan" ? 300 : 60}"></div>`;
+    const brg = `<div class="lebar"><span class="nm">${b ? "Aksesoris" : "Barang"}</span><input data-i="${i}" data-e="barang" value="${h(r.teks)}" placeholder="Ketik kode atau nama" aria-label="Barang, baris ${i + 1}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cb"></div>`;
+    const jml = `<div><span class="nm">${b ? "Kebutuhan" : "Jumlah"}</span><input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-e="jumlah" value="${h(r.jumlah)}" aria-label="Jumlah, baris ${i + 1}"></div>`;
+    const stok = `<div class="baca n"><span class="nm">Stok</span><span data-stok="${i}"></span></div>`, x = `<button class="x" data-a="hapusBaris" data-i="${i}" aria-label="Hapus baris ${i + 1}">×</button>`;
+    return `<div class="ed-b">${b ? teks("spk", "No. SPK / artikel") + teks("bagian", "Bagian / line") + brg + stok + jml + `<div class="baca"><span class="nm">Status</span><span data-info="${i}"></span></div>` + teks("catatan", "Catatan") + x
+      : brg + stok + jml + `<div class="baca"><span class="nm">Satuan</span><span data-info="${i}"></span></div>` + teks("catatan", "Catatan") + x}</div>`;
+  }).join("");
+  infoEditor();
+  if (fokus) $(`[data-i="${fokus[0]}"][data-e="${fokus[1]}"]`, ed.wadah)?.focus();
+}
+function infoEditor() {
+  if (!Ed?.wadah.isConnected) return;
+  const sisa = {}; S.barang.forEach(b => sisa[b.kode] = b.stok);
+  (Ed.tersimpan || []).forEach(r => sisa[r.kode] = Math.max(0, bulat(sisa[r.kode] - Math.max(0, r.jumlah - r.sudah))));
+  Ed.draf.baris.forEach((r, i) => {
+    const b = S.peta[r.kode], s = $(`[data-stok="${i}"]`, Ed.wadah), t = $(`[data-info="${i}"]`, Ed.wadah), j = Number(r.jumlah) || 0;
+    s.innerHTML = b ? num(Ed.jenis === "kebutuhan" ? sisa[r.kode] : b.stok) : "";
+    t.innerHTML = !b ? "" : Ed.jenis === "kebutuhan" ? (j ? lencana(j <= sisa[r.kode] ? ["hijau", "Stok cukup"] : ["merah", "Kurang " + num(bulat(j - sisa[r.kode]))]) : h(b.satuan))
+      : h(b.satuan) + (Ed.jenis === "keluar" && j > sisa[r.kode] ? ` <span class="minus kecil">Stok kurang</span>` : "");
+    if (b) sisa[r.kode] = Math.max(0, bulat(sisa[r.kode] - j));
+  });
+}
+function barisSiap(d) {
+  const b = terisi(d);
+  if (!b.length) throw new Galat("Belum ada barang yang diisi.");
+  b.forEach(r => {
+    const n = d.baris.indexOf(r) + 1;
+    if (!r.kode) throw new Galat(`Baris ${n}: pilih barang dari daftar yang muncul saat mengetik.`);
+    if (!(Number(r.jumlah) > 0)) throw new Galat(`Baris ${n}: jumlah ${S.peta[r.kode]?.nama || ""} belum diisi.`);
+  });
+  return b.map(({ spk, bagian, kode, jumlah, catatan }) => ({ spk, bagian, kode, jumlah: Number(jumlah), catatan }));
+}
+function tambahBaris() {
+  const d = Ed.draf; d.baris.push(barisKosong(d.baris.at(-1))); gambarEditor(Ed, [d.baris.length - 1, "barang"]);
+}
+
+/* Kotak pencarian barang */
+const C = { el: null, hasil: [], pilih: 0 };
+function bukaCb(el) {
+  C.el = el; const q = el.value.trim().toLowerCase(), kata = q.split(/\s+/), aktif = S.barang.filter(b => b.aktif !== "Tidak");
+  C.hasil = aktif.filter(b => { const t = `${b.kode} ${b.nama} ${b.kategori}`.toLowerCase(); return kata.every(k => t.includes(k)); })
+    .sort((a, b) => (b.kode.toLowerCase() === q) - (a.kode.toLowerCase() === q)).slice(0, 40);
+  C.pilih = 0;
+  cb.innerHTML = C.hasil.length ? C.hasil.map((b, i) => `<div role="option" data-n="${i}" aria-selected="${!i}"><span>${h(b.nama)}<small>${h(b.kode)}</small></span><span class="n">${num(b.stok)} ${h(b.satuan)}</span></div>`).join("")
+    : `<p>${aktif.length ? "Barang tidak ditemukan. Tambahkan dulu di Data Barang." : "Data Barang masih kosong."}</p>`;
+  cb.hidden = false; el.setAttribute("aria-expanded", "true"); letakCb();
+}
+function letakCb() {
+  if (cb.hidden || !C.el) return; const r = C.el.getBoundingClientRect(), w = Math.min(Math.max(r.width, 320), innerWidth - 20);
+  cb.style.width = w + "px"; cb.style.left = Math.max(10, Math.min(r.left, innerWidth - w - 10)) + "px";
+  const bawah = innerHeight - r.bottom; if (bawah < 200 && r.top > bawah) { cb.style.top = "auto"; cb.style.bottom = innerHeight - r.top + 4 + "px"; } else { cb.style.bottom = "auto"; cb.style.top = r.bottom + 4 + "px"; }
+}
+function tutupCb() { cb.hidden = true; C.el?.setAttribute("aria-expanded", "false"); C.el = null; }
+function pilihCb(n) {
+  const b = C.hasil[n], el = C.el; if (!b || !el) return;
+  const r = Ed.draf.baris[el.dataset.i]; r.kode = b.kode; r.teks = b.nama; el.value = b.nama; tutupCb(); infoEditor();
+  $(`[data-i="${el.dataset.i}"][data-e="jumlah"]`, Ed.wadah).focus();
+}
+cb.addEventListener("pointerdown", e => e.preventDefault());
+cb.addEventListener("click", e => { const d = e.target.closest("[data-n]"); if (d) pilihCb(+d.dataset.n); });
+addEventListener("scroll", letakCb, true); addEventListener("resize", letakCb);
+
+/* ============ BARANG MASUK / KELUAR ============ */
+function halMutasi(j) {
+  const m = j === "masuk", d = drafKu(j), k = d.kepala; k.tanggal ||= S.hariIni;
+  $("#isi").innerHTML = kepala(HAL[j][0], m ? "Catat barang yang diterima dari supplier. Stok langsung bertambah." : "Catat barang yang diambil dari gudang. Stok langsung berkurang.") +
+  (boleh(2) ? `<section class="panel"><div class="isi-panel medan">
+    ${isian("Tanggal", "tanggal", k.tanggal, `type="date" data-h max="${S.hariIni}"`)}
+    ${m ? isian("Supplier", "supplier", k.supplier, 'data-h maxlength="100"') + isian("No. surat jalan", "noSurat", k.noSurat, 'data-h maxlength="60"')
+        : isian("Tujuan / bagian", "tujuan", k.tujuan, 'data-h maxlength="100"') + isian("No. SPK / referensi", "noRef", k.noRef, 'data-h maxlength="60"')}</div>
+    <div id="ed"></div><div class="ed-kaki"><button class="t" data-a="tambahBaris">Tambah baris</button><button class="t utama" data-a="simpanMutasi" data-j="${j}">Simpan ${HAL[j][0].toLowerCase()}</button></div></section>` : "") +
+  `<div class="kepala" style="margin:30px 0 12px"><h2>Riwayat</h2>${saringTanggal()}</div><section class="panel" id="riw">${MEMUAT}</section>`;
+  if (boleh(2)) gambarEditor({ jenis: j, draf: d, wadah: $("#ed") });
+  riwayat(j);
+}
+const saringTanggal = () => `<div class="aksi"><input type="date" data-r="dari" aria-label="Dari tanggal" value="${S.rentang.dari}" style="width:160px"><span>sampai</span><input type="date" data-r="sampai" aria-label="Sampai tanggal" value="${S.rentang.sampai}" style="width:160px"></div>`;
+const tombolHapus = j => ["", r => bolehHapus(r) ? `<button class="polos merah" data-a="hapus" data-j="${j}" data-id="${h(r.id)}" data-n="${h(r.nama)}">Hapus</button>` : "", "n"];
+const KOL = {
+  masuk: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Supplier", r => h(r.supplier)], ["No. surat jalan", r => h(r.noSurat)], ["Catatan", r => h(r.catatan)], ["Oleh", r => h(r.oleh)]],
+  keluar: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Jumlah", qty("jumlah"), "n"], ["Tujuan / bagian", r => h(r.tujuan)], ["No. SPK / referensi", r => h(r.noRef)], ["Catatan", r => h(r.catatan) + (r.idKebutuhan ? `<span class="sub">Dari kebutuhan aksesoris</span>` : "")], ["Oleh", r => h(r.oleh)]],
+  opname: [["Tanggal", r => tgl(r.tanggal), "k"], kolBarang, ["Stok sistem", r => num(r.sistem), "n"], ["Stok fisik", qty("fisik"), "n"], ["Selisih", r => selisih(r.selisih), "n"], ["Keterangan", r => h(r.catatan)], ["Oleh", r => h(r.oleh)]]
+};
+function riwayat(j) {
+  const w = $("#riw"), { dari, sampai } = S.rentang; if (!w) return;
+  muatKe(w, () => api("daftar", { jenis: j, dari, sampai }), d => w.innerHTML = tabel([...KOL[j], tombolHapus(j)], d.baris, "Belum ada data pada rentang tanggal ini."));
+}
+
+/* ============ KEBUTUHAN AKSESORIS ============ */
+let K = null;
+function halKebutuhan() {
+  $("#isi").innerHTML = kepala("Kebutuhan Aksesoris", "Isi kebutuhan setiap hari per SPK atau line, lalu keluarkan barangnya langsung dari daftar.",
+    `<label class="isi" style="display:flex;align-items:center;gap:8px">Tanggal<input type="date" id="tglK" value="${S.tglK}" style="width:170px"></label>${S.tglK !== S.hariIni ? `<button class="t" data-a="isiHariIni">Hari ini</button>` : ""}`) + `<div id="kb"><section class="panel">${MEMUAT}</section></div>`;
+  muatKe($("#kb"), () => api("kebutuhanHari", { tanggal: S.tglK }), gambarKebutuhan);
+}
+/** Stok dibagi berurutan ke setiap baris supaya stok yang sama tidak dihitung dua kali. */
+function alokasi(baris) {
+  const sisa = {}; return baris.map(r => {
+    const s = sisa[r.kode] ?? Math.max(0, S.peta[r.kode]?.stok || 0), perlu = Math.max(0, bulat(r.jumlah - r.sudah)), dapat = Math.min(s, perlu);
+    sisa[r.kode] = bulat(s - dapat); return { ...r, perlu, dapat, kurang: bulat(perlu - dapat) };
+  });
+}
+const statusButuh = r => !r.perlu ? ["hijau", "Terpenuhi"] : r.kurang ? ["merah", "Kurang " + num(r.kurang)] : r.sudah ? ["kuning", "Sebagian keluar"] : ["biru", "Siap dikeluarkan"];
+function gambarKebutuhan(j) {
+  K = j; K.a = alokasi(j.baris); const a = K.a, tulis = boleh(2), siap = a.filter(r => r.perlu && !r.kurang), dK = drafKu("kebutuhan:" + j.tanggal);
+  const beli = {}; a.filter(r => r.kurang).forEach(r => (beli[r.kode] ||= { ...r, kurang: 0 }).kurang += r.kurang);
+  const kurang = Object.values(beli);
+  $("#kb").innerHTML = `<div class="minggu"><button class="geser" data-a="bukaTanggal" data-t="${geser(j.tanggal, -7)}" aria-label="Minggu sebelumnya">‹</button>${j.minggu.map(m => {
+      const kls = m.jumlah ? "ada" : m.tanggal > S.hariIni ? "nanti" : "kos";
+      return `<button class="${kls}${m.tanggal === j.tanggal ? " pilih" : ""}" data-a="bukaTanggal" data-t="${m.tanggal}"${m.tanggal === j.tanggal ? ' aria-current="date"' : ""}><span class="hr">${m.tanggal === S.hariIni ? "Hari ini" : tgl(m.tanggal, { weekday: "short" })}</span><span class="tg">${+m.tanggal.slice(8)}</span><span class="jm">${m.jumlah ? m.jumlah + ' <span class="pjg">item</span>' : kls === "kos" ? "Kosong" : "–"}</span></button>`;
+    }).join("")}<button class="geser" data-a="bukaTanggal" data-t="${geser(j.tanggal, 7)}" aria-label="Minggu berikutnya">›</button></div>
+  ${tulis ? `<section class="panel"><header><h2>Isi kebutuhan ${tglPanjang(j.tanggal)}</h2>${j.terakhir.baris.length ? `<button class="t kcl" data-a="salinKemarin">Salin dari ${tgl(j.terakhir.tanggal, { weekday: "short", day: "numeric", month: "short" })} (${j.terakhir.baris.length} item)</button>` : ""}</header>
+    <div id="ed"></div><div class="ed-kaki"><button class="t" data-a="tambahBaris">Tambah baris</button><button class="t utama" data-a="simpanKebutuhan">Simpan kebutuhan</button></div></section>` : ""}
+  <section class="panel"><header><h2>Daftar kebutuhan</h2>${tulis && siap.length ? `<button class="t kcl utama" data-a="keluarkanSemua">Keluarkan semua yang siap (${siap.length})</button>` : ""}</header>
+    ${tabel([["SPK / artikel", r => `<b>${h(r.spk || "-")}</b><span class="sub">${h(r.bagian)}</span>`, "lebar"], ["Aksesoris", r => `<b>${h(r.nama)}</b><span class="sub">${h(r.kode)}${r.catatan ? " · " + h(r.catatan) : ""}</span>`, "lebar"], ["Kebutuhan", qty("jumlah"), "n"], ["Sudah keluar", r => num(r.sudah), "n"], ["Sisa", r => `<b>${num(r.perlu)}</b>`, "n"], ["Stok", r => num(S.peta[r.kode]?.stok), "n"], ["Status", r => lencana(statusButuh(r))],
+      ...(tulis ? [["", r => (r.dapat ? `<button class="polos" data-a="keluarkan" data-id="${h(r.id)}">Keluarkan</button>` : "") + `<button class="polos" data-a="ubahKebutuhan" data-id="${h(r.id)}">Ubah</button>` + (!r.sudah && bolehHapus(r) ? `<button class="polos merah" data-a="hapus" data-j="kebutuhan" data-id="${h(r.id)}" data-n="${h(r.nama)}">Hapus</button>` : ""), "n"]] : [])], a, "Belum ada kebutuhan untuk tanggal ini.", "kartu")}</section>
+  ${kurang.length ? `<section class="panel"><header><h2>Aksesoris yang kurang</h2><span class="redup kecil">Perlu dibeli atau disiapkan</span></header>${tabel([kolBarang, ["Stok", qty("stokKini"), "n"], ["Kekurangan", r => `<b class="minus">${num(r.kurang)}</b> <span class="redup kecil">${h(r.satuan)}</span>`, "n"]], kurang.map(r => ({ ...r, stokKini: S.peta[r.kode]?.stok })), "")}</section>` : ""}`;
+  if (tulis) gambarEditor({ jenis: "kebutuhan", draf: dK, wadah: $("#ed"), tersimpan: j.baris });
+}
+const tglKeluar = () => K.tanggal <= S.hariIni ? K.tanggal : S.hariIni;
+async function kirimKeluar(baris, tanggal, id) {
+  await api("simpanKeluar", { tanggal, baris }, id); S.awalBasi = true; pesan("Barang keluar tercatat, stok sudah berkurang."); halKebutuhan();
+}
+
+/* ============ STOCK OPNAME ============ */
+const O = { q: "", kat: "", hanya: false, stok: {} };
+const drafOpname = () => { const s = simpanan.ambil("opname") || {}; return S.opn ||= { tanggal: s.tanggal && s.tanggal <= S.hariIni && Object.keys(s.isi || {}).length ? s.tanggal : S.hariIni, isi: s.isi || {}, id: acak() }; };
+const jumlahOpn = () => Object.values(S.opn.isi).filter(x => x.fisik !== "" && x.fisik !== undefined).length;
+function halOpname() {
+  const o = drafOpname();
+  $("#isi").innerHTML = kepala("Stock Opname", "Isi stok fisik hasil hitungan. Barang yang tidak diisi tidak berubah. Isian tersimpan sementara di perangkat ini sampai Anda menyimpannya.") +
+  (boleh(2) ? `<div class="saring"><label class="isi">Tanggal opname<input type="date" id="tglO" value="${o.tanggal}" max="${S.hariIni}"></label>
+    <input class="cari" type="search" data-o="q" placeholder="Cari kode, nama, atau lokasi" aria-label="Cari barang" value="${h(O.q)}">
+    <select data-o="kat" aria-label="Kategori">${pilihan([["", "Semua kategori"], ...kategoriAda().map(k => [k, k])], O.kat)}</select>
+    <label class="cek" style="min-height:42px"><input type="checkbox" data-o="hanya"${O.hanya ? " checked" : ""}>Hanya yang diisi</label></div>
+  <section class="panel"><div id="opn">${MEMUAT}</div><header style="border:0;border-top:1px solid var(--garis);position:sticky;bottom:0;background:#fff;border-radius:0 0 12px 12px"><span id="ringO"></span><span class="aksi"><button class="t" data-a="kosongkanOpname">Kosongkan</button><button class="t utama" data-a="simpanOpname">Simpan opname</button></span></header></section>` : "") +
+  `<div class="kepala" style="margin:30px 0 12px"><h2>Riwayat opname</h2>${saringTanggal()}</div><section class="panel" id="riw">${MEMUAT}</section>`;
+  if (boleh(2)) muatStokOpname();
+  riwayat("opname");
+}
+function muatStokOpname() { muatKe($("#opn"), () => api("stokTanggal", { tanggal: S.opn.tanggal }), j => { O.stok = j.stok; isiOpname(); }); }
+function isiOpname() {
+  const q = O.q.toLowerCase(), isi = S.opn.isi, d = S.barang.filter(b => (b.aktif !== "Tidak" || b.stok) && (!q || `${b.kode} ${b.nama} ${b.lokasi}`.toLowerCase().includes(q)) && (!O.kat || b.kategori === O.kat) && (!O.hanya || (isi[b.kode]?.fisik ?? "") !== ""));
+  const pot = d.slice(0, 300);
+  $("#opn").innerHTML = tabel([kolBarang, ["Lokasi", r => h(r.lokasi)], ["Stok sistem", r => `${num(O.stok[r.kode])} <span class="redup kecil">${h(r.satuan)}</span>`, "n"],
+    ["Stok fisik", r => `<input type="number" min="0" step="any" inputmode="decimal" style="width:120px" data-of="${h(r.kode)}" value="${h(isi[r.kode]?.fisik)}" aria-label="Stok fisik ${h(r.nama)}">`, "n"],
+    ["Selisih", r => `<span data-os="${h(r.kode)}"></span>`, "n"], ["Keterangan", r => `<input style="min-width:150px" maxlength="300" data-oc="${h(r.kode)}" value="${h(isi[r.kode]?.catatan)}" aria-label="Keterangan ${h(r.nama)}">`]], pot, "Tidak ada barang yang cocok.", "kartu") +
+    (d.length > 300 ? `<div class="isi-panel redup">Menampilkan 300 dari ${d.length} barang. Pakai pencarian atau kategori untuk barang lainnya.</div>` : "");
+  hitungOpname();
+}
+function hitungOpname(simpan) {
+  const o = S.opn;
+  $$("[data-os]").forEach(e => { const k = e.dataset.os, f = o.isi[k]?.fisik ?? ""; e.innerHTML = f === "" ? "" : selisih(bulat(Number(f) - (O.stok[k] || 0))); });
+  const beda = Object.entries(o.isi).filter(([k, x]) => (x.fisik ?? "") !== "" && bulat(Number(x.fisik) - (O.stok[k] || 0)) !== 0).length;
+  if ($("#ringO")) $("#ringO").textContent = `${jumlahOpn()} barang dihitung, ${beda} berselisih`;
+  if (simpan) simpanan.taruh("opname", jumlahOpn() ? { tanggal: o.tanggal, isi: o.isi } : null);
+}
+
+/* ============ LAPORAN ============ */
+const TAB = { mutasi: "Mutasi Stok", masuk: "Barang Masuk", keluar: "Barang Keluar", kebutuhan: "Kebutuhan Aksesoris", opname: "Stock Opname", menipis: "Stok Menipis" };
+function halLaporan() {
+  const r = S.rentang;
+  $("#isi").innerHTML = kepala("Laporan", "Pilih periode, lalu cetak atau unduh sebagai Excel.", `<button class="t" data-a="cetak">Cetak / PDF</button><button class="t utama" data-a="unduhLaporan">Unduh Excel</button>`) +
+  `<div class="saring jangan-cetak"><label class="isi">Dari<input type="date" data-r="dari" value="${r.dari}"></label><label class="isi">Sampai<input type="date" data-r="sampai" value="${r.sampai}"></label>
+    <span class="aksi" style="flex:1 1 auto"><button class="t" data-a="periode" data-p="hari">Hari ini</button><button class="t" data-a="periode" data-p="minggu">Minggu ini</button><button class="t" data-a="periode" data-p="bulan">Bulan ini</button><button class="t" data-a="periode" data-p="lalu">Bulan lalu</button></span></div>
+  <div class="tab jangan-cetak">${Object.entries(TAB).map(([k, v]) => `<button data-a="tab" data-t="${k}" aria-pressed="${k === S.lapTab}">${v}</button>`).join("")}</div><div id="lap"><section class="panel">${MEMUAT}</section></div>`;
+  S.lap = null; muatKe($("#lap"), () => api("laporan", r), j => { S.lap = j; isiLaporan(); });
+}
+function isiLaporan() {
+  const L = S.lap, t = S.lapTab; if (!L) return;
+  $$(".tab button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t));
+  const nb = "Tidak ada data pada periode ini.", isi = t === "mutasi" ? tabel([kolBarang, ["Kategori", r => h(r.kategori)], ["Stok awal", r => num(r.awal), "n"], ["Masuk", r => num(r.masuk), "n"], ["Keluar", r => num(r.keluar), "n"], ["Selisih opname", r => selisih(r.selisih), "n"], ["Stok akhir", r => `<b>${num(r.akhir)}</b> <span class="redup kecil">${h(r.satuan)}</span>`, "n"]], L.mutasi, nb)
+    : t === "kebutuhan" ? tabel([["Tanggal", r => tgl(r.tanggal), "k"], ["SPK / artikel", r => h(r.spk)], ["Bagian", r => h(r.bagian)], ["Aksesoris", kolBarang[1]], ["Kebutuhan", qty("jumlah"), "n"], ["Sudah keluar", r => num(r.sudah), "n"], ["Sisa", r => num(Math.max(0, bulat(r.jumlah - r.sudah))), "n"], ["Status", r => lencana(stL(r))]], L.kebutuhan, nb)
+    : t === "menipis" ? tabel([kolBarang, ["Kategori", r => h(r.kategori)], ["Lokasi", r => h(r.lokasi)], ["Stok", qty("stok"), "n"], ["Minimum", r => num(r.stokMin), "n"], ["Status", r => lencana(statusStok(r))]], S.barang.filter(tipis), "Semua stok masih di atas batas minimum.")
+    : tabel(KOL[t], L[t], nb);
+  $("#lap").innerHTML = `<div class="kop"><h1>${h(NAMA)}: ${TAB[t]}</h1><p>${t === "menipis" ? "Posisi " + tglPanjang(S.hariIni) : `Periode ${tgl(L.dari)} sampai ${tgl(L.sampai)}`}</p></div><section class="panel">${isi}</section>`;
+}
+const stL = r => r.sudah >= r.jumlah ? ["hijau", "Terpenuhi"] : r.sudah ? ["kuning", "Sebagian"] : ["merah", "Belum"];
+const lembar = (judul, kol, baris) => [judul, [kol.map(k => k[0]), ...baris.map(r => kol.map(k => typeof k[1] === "function" ? k[1](r) : r[k[1]]))]];
+function lembarLaporan() {
+  const L = S.lap, b = [["Kode", "kode"], ["Nama Barang", "nama"]], o = [["Catatan", "catatan"], ["Oleh", "oleh"], ["Waktu Input", "waktu"]], t = ["Tanggal", "tanggal"], q = [["Jumlah", "jumlah"], ["Satuan", "satuan"]];
+  return [lembar(TAB.mutasi, [...b, ["Kategori", "kategori"], ["Satuan", "satuan"], ["Stok Awal", "awal"], ["Masuk", "masuk"], ["Keluar", "keluar"], ["Selisih Opname", "selisih"], ["Stok Akhir", "akhir"]], L.mutasi),
+    lembar(TAB.masuk, [t, ...b, ...q, ["Supplier", "supplier"], ["No. Surat Jalan", "noSurat"], ...o], L.masuk),
+    lembar(TAB.keluar, [t, ...b, ...q, ["Tujuan / Bagian", "tujuan"], ["No. SPK / Referensi", "noRef"], ...o], L.keluar),
+    lembar(TAB.kebutuhan, [t, ["No. SPK / Artikel", "spk"], ["Bagian / Line", "bagian"], ...b, ["Kebutuhan", "jumlah"], ["Satuan", "satuan"], ["Sudah Keluar", "sudah"], ["Sisa", r => Math.max(0, bulat(r.jumlah - r.sudah))], ["Status", r => stL(r)[1]], ...o], L.kebutuhan),
+    lembar(TAB.opname, [t, ...b, ["Satuan", "satuan"], ["Stok Sistem", "sistem"], ["Stok Fisik", "fisik"], ["Selisih", "selisih"], ...o], L.opname),
+    lembar(TAB.menipis, [...b, ["Kategori", "kategori"], ["Lokasi", "lokasi"], ["Satuan", "satuan"], ["Stok", "stok"], ["Stok Minimum", "stokMin"], ["Status", r => statusStok(r)[1]]], S.barang.filter(tipis))];
+}
+
+/* ============ PENGGUNA ============ */
+const PERAN = [["staf", "Staf: input data"], ["admin", "Admin: semua akses"], ["lihat", "Hanya lihat"]];
+function halPengguna() {
+  $("#isi").innerHTML = kepala("Pengguna", "Staf bisa menginput data. Admin bisa menghapus semua data dan mengatur pengguna.", `<button class="t utama" data-a="penggunaBaru">Tambah pengguna</button>`) + `<section class="panel" id="pg">${MEMUAT}</section>`;
+  muatKe($("#pg"), () => api("pengguna"), isiPengguna);
+}
+function isiPengguna(j) {
+  S.pengguna = j.pengguna;
+  $("#pg").innerHTML = tabel([["Username", r => `<b>${h(r.username)}</b>`], ["Nama", r => h(r.nama)], ["Peran", r => h({ admin: "Admin", staf: "Staf", lihat: "Hanya lihat" }[r.peran] || r.peran)], ["Status", r => lencana(r.aktif === "Tidak" ? ["abu", "Nonaktif"] : ["hijau", "Aktif"])], ["", r => `<button class="polos" data-a="ubahPengguna" data-u="${h(r.username)}">Ubah</button>`, "n"]], j.pengguna, "");
+}
+function dialogPengguna(p) {
+  const baru = !p; p ||= { peran: "staf" };
+  bukaDialog(`<h2>${baru ? "Tambah pengguna" : "Ubah " + h(p.username)}</h2><div class="medan">${isian("Username", "username", p.username, baru ? 'required autocapitalize="none" autocomplete="off"' : "readonly")}${isian("Nama", "nama", p.nama)}
+    <label class="isi">Peran<select name="peran">${pilihan(PERAN, p.peran)}</select></label>${isian(baru ? "Password (minimal 8 karakter)" : "Password baru (kosongkan bila tetap)", "sandi", "", `type="password" autocomplete="new-password" minlength="8"${baru ? " required" : ""}`)}</div>
+    ${baru ? "" : `<label class="cek"><input type="checkbox" name="aktif" value="Ya"${p.aktif !== "Tidak" ? " checked" : ""}>Aktif (boleh login)</label>`}`,
+    { label: "Simpan pengguna", fn: async d => { isiPengguna(await api("simpanPengguna", { ...d, baru, aktif: baru || d.aktif ? "Ya" : "Tidak" })); pesan("Pengguna tersimpan."); } });
+}
+
+/* ============ TINDAKAN ============ */
+const setTanggal = t => { S.tglK = t; location.hash === "#kebutuhan" ? tampil() : location.hash = "kebutuhan"; };
+const setelahSimpan = (j, teks) => { S.awalBasi = true; pesan(j.sudahTersimpan ? "Data ini sudah tersimpan pada percobaan sebelumnya. Periksa daftarnya." : teks); };
+const A = {
+  menu: () => { const b = $("#app").classList.toggle("buka"); if (b) $(".sisi a").focus(); },
+  tutupDlg: () => dlg.close(), ulang: () => mulai(),
+  keluarAkun: () => { if (adaDraf() && !confirm("Ada isian yang belum disimpan. Tetap keluar?")) return; S.token = S.akun = null; S.draf = {}; simpanan.taruh("token", null); layarLogin(); },
+  segarkan: b => kerjakan(b, async () => { if (halAktif() === "ringkasan") await muatAwal(); tampil(); }),
+  gantiSandi: () => bukaDialog(`<h2>Ganti password</h2>${isian("Password lama", "lama", "", 'type="password" autocomplete="current-password" required')}${isian("Password baru (minimal 8 karakter)", "baru", "", 'type="password" autocomplete="new-password" minlength="8" required')}`,
+    { label: "Ganti password", fn: async d => { await api("gantiSandi", d); pesan("Password sudah diganti."); } }),
+  isiHariIni: () => setTanggal(S.hariIni), bukaTanggal: b => setTanggal(b.dataset.t),
+  lihatTipis: () => { F.st = ""; S.lapTab = "menipis"; location.hash = "laporan"; },
+  barangBaru: () => dialogBarang(), ubahBarang: b => dialogBarang(S.peta[b.dataset.k]), semuaBarang: () => { F.semua = true; isiBarang(); },
+  hapusBarang: b => { const x = S.peta[b.dataset.k]; dlg.close(); konfirmasi("Hapus barang?", `${x.nama} (${x.kode}) akan dihapus dari Data Barang.`, "Hapus barang", async () => { await api("hapusBarang", { kode: x.kode }); pesan("Barang dihapus."); halBarang(); }); },
+  impor: () => dialogImpor(),
+  contohExcel: b => kerjakan(b, () => unduhExcel("contoh-impor-barang.xlsx", [["Data Barang", [KOL_IMPOR.map(k => k[1]), ["AKS-001", "Kancing Kemeja 18L Putih", "Aksesoris", "gross", "Rak A1", 50, 10, ""], ["AKS-002", "Resleting YKK 20 cm Hitam", "Aksesoris", "pcs", "Rak A2", 1200, 300, ""]]]])),
+  unduhBarang: b => kerjakan(b, () => unduhExcel(`data-barang-${S.hariIni}.xlsx`, [["Data Barang", lembar("", [["Kode", "kode"], ["Nama Barang", "nama"], ["Kategori", "kategori"], ["Satuan", "satuan"], ["Lokasi / Rak", "lokasi"], ["Stok Saat Ini", "stok"], ["Stok Minimum", "stokMin"], ["Status", r => statusStok(r)[1]], ["Catatan", "catatan"]], S.barang)[1]]])),
+  tambahBaris: () => tambahBaris(),
+  hapusBaris: b => { const d = Ed.draf; d.baris.splice(+b.dataset.i, 1); if (!d.baris.length) d.baris.push(barisKosong()); gambarEditor(Ed); },
+  simpanMutasi: b => kerjakan(b, async () => {
+    const j = b.dataset.j, d = drafKu(j), baris = barisSiap(d), { tanggal, ...k } = d.kepala;
+    const r = await api(j === "masuk" ? "simpanMasuk" : "simpanKeluar", { tanggal, ...k, baris }, d.id);
+    delete S.draf[j]; if (tanggal < S.rentang.dari) S.rentang.dari = tanggal; if (tanggal > S.rentang.sampai) S.rentang.sampai = tanggal;
+    setelahSimpan(r, `${baris.length} barang ${j} tersimpan.`); if (halAktif() === j) tampil();
+  }),
+  simpanKebutuhan: b => kerjakan(b, async () => {
+    const t = K.tanggal, d = drafKu("kebutuhan:" + t), baris = barisSiap(d), r = await api("simpanKebutuhan", { tanggal: t, baris }, d.id);
+    delete S.draf["kebutuhan:" + t]; setelahSimpan(r, `${baris.length} kebutuhan tersimpan.`);
+    if (halAktif() === "kebutuhan" && S.tglK === t) r.baris ? gambarKebutuhan(r) : halKebutuhan();
+  }),
+  salinKemarin: () => {
+    const d = Ed.draf, salin = K.terakhir.baris.filter(r => S.peta[r.kode] && S.peta[r.kode].aktif !== "Tidak").map(r => ({ spk: r.spk, bagian: r.bagian, kode: r.kode, teks: r.nama, jumlah: r.jumlah, catatan: r.catatan }));
+    d.baris = [...terisi(d), ...salin]; if (!d.baris.length) d.baris.push(barisKosong()); gambarEditor(Ed); pesan(`${salin.length} item disalin. Sesuaikan jumlahnya lalu simpan.`);
+  },
+  keluarkan: b => { const r = K.a.find(x => x.id === b.dataset.id), id = acak(), maks = Math.min(r.perlu, S.peta[r.kode].stok);
+    bukaDialog(`<h2>Keluarkan ${h(r.nama)}</h2><p class="redup">${h([r.spk, r.bagian].filter(Boolean).join(" · ") + ".")} Sisa kebutuhan ${num(r.perlu)} ${h(r.satuan)}, stok ${num(S.peta[r.kode].stok)} ${h(r.satuan)}.</p>
+      <div class="medan">${isian("Jumlah keluar", "jumlah", maks, `type="number" step="any" min="0" max="${maks}" required`)}${isian("Tanggal keluar", "tanggal", tglKeluar(), `type="date" max="${S.hariIni}" required`)}</div>`,
+      { label: "Keluarkan barang", fn: d => kirimKeluar([{ kode: r.kode, jumlah: Number(d.jumlah), idKebutuhan: r.id }], d.tanggal, id) }); },
+  keluarkanSemua: () => { const s = K.a.filter(r => r.perlu && !r.kurang), id = acak();
+    konfirmasi("Keluarkan semua yang siap?", `${s.length} item akan dicatat sebagai barang keluar tanggal ${tgl(tglKeluar())} dan stoknya berkurang.`, "Keluarkan semua", () => kirimKeluar(s.map(r => ({ kode: r.kode, jumlah: r.perlu, idKebutuhan: r.id })), tglKeluar(), id), false); },
+  ubahKebutuhan: b => { const r = K.baris.find(x => x.id === b.dataset.id);
+    bukaDialog(`<h2>Ubah kebutuhan ${h(r.nama)}</h2><div class="medan">${isian("No. SPK / artikel", "spk", r.spk)}${isian("Bagian / line", "bagian", r.bagian)}${isian(`Kebutuhan (${h(r.satuan)})`, "jumlah", r.jumlah, `type="number" step="any" min="${r.sudah || 0}" required`)}${isian("Catatan", "catatan", r.catatan)}</div>`,
+      { label: "Simpan perubahan", fn: async d => { const j = await api("ubahKebutuhan", { ...d, id: r.id }); S.awalBasi = true; pesan("Kebutuhan diperbarui."); gambarKebutuhan(j); } }); },
+  hapus: b => { const { j, id, n } = b.dataset; konfirmasi("Hapus data ini?", `${HAL[j][0]}: ${n}. ${j === "kebutuhan" ? "" : "Stok akan dihitung ulang."}`, "Hapus data", async () => { await api("hapus", { jenis: j, id }); S.awalBasi = true; pesan("Data dihapus."); tampil(); }); },
+  kosongkanOpname: () => jumlahOpn() && konfirmasi("Kosongkan isian opname?", "Semua angka stok fisik yang belum disimpan akan dihapus.", "Kosongkan", async () => { S.opn = { tanggal: S.opn.tanggal, isi: {}, id: acak() }; simpanan.taruh("opname", null); isiOpname(); }),
+  simpanOpname: () => {
+    const o = S.opn, baris = Object.entries(o.isi).filter(([k, x]) => (x.fisik ?? "") !== "" && S.peta[k]).map(([kode, x]) => ({ kode, fisik: Number(x.fisik), sistem: O.stok[kode] || 0, catatan: x.catatan || "" }));
+    if (!baris.length) return pesan("Belum ada stok fisik yang diisi.", true);
+    const beda = baris.filter(x => bulat(x.fisik - x.sistem)).length;
+    konfirmasi("Simpan stock opname?", `${baris.length} barang dihitung, ${beda} berselisih. Stok sistem akan disesuaikan dengan stok fisik per ${tgl(o.tanggal)}.`, "Simpan opname", async () => {
+      let r; try { r = await api("simpanOpname", { tanggal: o.tanggal, baris }, o.id); } catch (e) { if (e.kode === "STOK_BERUBAH") muatStokOpname(); throw e; }
+      S.opn = null; simpanan.taruh("opname", null); if (o.tanggal < S.rentang.dari) S.rentang.dari = o.tanggal; setelahSimpan(r, "Stock opname tersimpan, stok sudah disesuaikan."); if (halAktif() === "opname") tampil();
+    }, false);
+  },
+  tab: b => { S.lapTab = b.dataset.t; isiLaporan(); },
+  periode: b => { const t = S.hariIni, a = t.slice(0, 8) + "01", p = b.dataset.p, akhirLalu = geser(a, -1);
+    S.rentang = p === "hari" ? { dari: t, sampai: t } : p === "minggu" ? { dari: geser(t, -((new Date(t + "T00:00:00Z").getUTCDay() + 6) % 7)), sampai: t } : p === "bulan" ? { dari: a, sampai: t } : { dari: akhirLalu.slice(0, 8) + "01", sampai: akhirLalu }; tampil(); },
+  cetak: () => S.lap && print(),
+  unduhLaporan: b => S.lap && kerjakan(b, () => unduhExcel(`laporan-stok-${S.lap.dari}-sd-${S.lap.sampai}.xlsx`, lembarLaporan())),
+  penggunaBaru: () => dialogPengguna(), ubahPengguna: b => dialogPengguna(S.pengguna.find(p => p.username === b.dataset.u))
+};
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (b) A[b.dataset.a]?.(b);
+  else if (e.target.closest(".sisi a")) $("#app").classList.remove("buka");
+});
+document.addEventListener("input", e => {
+  const t = e.target, s = t.dataset;
+  if (s.e) {
+    const r = Ed.draf.baris[s.i];
+    if (s.e === "barang") { r.teks = t.value; r.kode = ""; bukaCb(t); } else r[s.e] = t.value;
+    infoEditor();
+  } else if (s.h !== undefined) drafKu(halAktif()).kepala[t.name] = t.value;
+  else if (s.f) { F[s.f] = t.value; F.semua = false; isiBarang(); }
+  else if (s.o) { O[s.o] = t.type === "checkbox" ? t.checked : t.value; isiOpname(); }
+  else if (s.of) { (S.opn.isi[s.of] ||= {}).fisik = t.value; hitungOpname(true); }
+  else if (s.oc) { (S.opn.isi[s.oc] ||= {}).catatan = t.value; hitungOpname(true); }
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (t.type !== "date" || !t.value) return;
+  if (t.dataset.r) { S.rentang = { ...S.rentang, [t.dataset.r]: t.value }; if (S.rentang.dari > S.rentang.sampai) S.rentang = { dari: t.value, sampai: t.value }; halAktif() === "laporan" ? tampil() : ($$("[data-r]").forEach(x => x.value = S.rentang[x.dataset.r]), riwayat(halAktif())); }
+  else if (t.id === "tglK") setTanggal(t.value);
+  else if (t.id === "tglO") { S.opn.tanggal = t.value; hitungOpname(true); muatStokOpname(); }
+});
+document.addEventListener("focusin", e => { if (e.target.dataset.e === "barang") { if (!Ed.draf.baris[e.target.dataset.i].kode) bukaCb(e.target); else e.target.select(); } });
+document.addEventListener("focusout", e => {
+  if (e.target.dataset.e !== "barang") return;
+  // Kode yang diketik lengkap langsung dianggap terpilih
+  const r = Ed.draf.baris[e.target.dataset.i], b = r && S.peta[r.teks.trim().toUpperCase()];
+  if (r && !r.kode && b && b.aktif !== "Tidak") { r.kode = b.kode; r.teks = e.target.value = b.nama; infoEditor(); }
+  tutupCb();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { $("#app")?.classList.remove("buka"); if (!cb.hidden) tutupCb(); return; }
+  const s = e.target.dataset || {};
+  if (s.e === "barang" && !cb.hidden) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); C.pilih = Math.max(0, Math.min(C.hasil.length - 1, C.pilih + (e.key === "ArrowDown" ? 1 : -1)));
+      $$("[data-n]", cb).forEach((d, i) => { d.setAttribute("aria-selected", i === C.pilih); if (i === C.pilih) d.scrollIntoView({ block: "nearest" }); });
+    } else if (e.key === "Enter") { e.preventDefault(); pilihCb(C.pilih); }
+  } else if (s.e === "jumlah" && e.key === "Enter") { e.preventDefault(); +s.i === Ed.draf.baris.length - 1 ? tambahBaris() : $(`[data-i="${+s.i + 1}"][data-e="barang"]`, Ed.wadah).focus(); }
+  else if (s.of && e.key === "Enter") { const a = $$("[data-of]"); a[a.indexOf(e.target) + 1]?.focus(); }
+});
+// Menggulir tetikus di atas kotak angka tidak boleh mengubah isinya
+document.addEventListener("wheel", e => { if (e.target.type === "number" && e.target === document.activeElement) e.target.blur(); }, { passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && S.akun && !dlg.open && S.muatPada !== new Date().toDateString()) muatAwal().then(tampil).catch(() => {});
+});
+const adaDraf = () => Object.values(S.draf).some(d => terisi(d).length);
+addEventListener("beforeunload", e => { if (adaDraf()) e.preventDefault(); });
+mulai();
+</script>
+</body>
+</html>
