@@ -59,6 +59,7 @@ main{padding:28px 32px 80px;min-width:0;max-width:1320px;width:100%}
 .polos.merah{color:var(--merah)} .polos.merah:hover{background:var(--merah-muda)}
 input,select{background:#fff;border:1px solid #c3ccdc;border-radius:8px;padding:9px 11px;min-height:42px;width:100%;min-width:0}
 input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--biru)}
+input:disabled,input[readonly]{background:#edf0f5;color:var(--redup);border-color:var(--garis);opacity:1}
 input::placeholder{color:#727d94}
 input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
 label.isi{display:grid;gap:5px;font-weight:600;font-size:13.5px}
@@ -391,19 +392,20 @@ function halRingkasan(segar = true) {
 const F = { q: "", kat: "", st: "", semua: false };
 const kategoriAda = () => [...new Set(S.barang.map(b => b.kategori).filter(Boolean))].sort();
 function halBarang() {
-  $("#isi").innerHTML = kepala("Data Barang", "Seluruh barang beserta stok terkini. Stok dihitung otomatis dari barang masuk, keluar, dan opname.",
+  $("#isi").innerHTML = kepala("Data Barang", "Stok akhir = stok awal + masuk − keluar. Setelah opname, stok fisik menjadi stok awal baru.",
     `<button class="t" data-a="unduhBarang">Unduh Excel</button>` + (boleh(2) ? `<button class="t" data-a="impor">Impor Excel</button><button class="t utama" data-a="barangBaru">Tambah barang</button>` : "")) +
   `<div class="saring"><input class="cari" type="search" data-f="q" placeholder="Cari kode, nama, atau lokasi" aria-label="Cari barang" value="${h(F.q)}">
     <select data-f="kat" aria-label="Kategori">${pilihan([["", "Semua kategori"], ...kategoriAda().map(k => [k, k])], F.kat)}</select>
     <select data-f="st" aria-label="Status">${pilihan([["", "Semua status"], ["Aman", "Aman"], ["Menipis", "Menipis"], ["Habis", "Habis"], ["Tidak aktif", "Tidak aktif"]], F.st)}</select></div>
-  <section class="panel" id="tb"></section>`;
+  ${S.barang.length && S.barang[0].awal === undefined ? `<div class="ajak"><p><b>Hitungan stok awal dari opname belum aktif.</b> Perbarui Code.gs, lalu di Apps Script pilih Deploy > Kelola deployment > Edit > Versi baru > Deploy.</p></div>` : ""}<section class="panel" id="tb"></section>`;
   isiBarang();
 }
 function isiBarang() {
   const q = F.q.toLowerCase(), d = S.barang.filter(b => (!q || `${b.kode} ${b.nama} ${b.lokasi}`.toLowerCase().includes(q)) && (!F.kat || b.kategori === F.kat) && (!F.st || statusStok(b)[1] === F.st));
   const pot = F.semua ? d : d.slice(0, 200);
   $("#tb").innerHTML = tabel([["Kode", r => h(r.kode), "k"], ["Nama barang", r => `<b>${h(r.nama)}</b>${r.catatan ? `<span class="sub">${h(r.catatan)}</span>` : ""}`], ["Kategori", r => h(r.kategori)], ["Lokasi", r => h(r.lokasi)],
-    ["Stok", r => `<b>${num(r.stok)}</b> <span class="redup kecil">${h(r.satuan)}</span>`, "n"], ["Minimum", r => num(r.stokMin), "n"], ["Status", r => lencana(statusStok(r))],
+    ["Stok awal", r => num(r.awal ?? r.stokAwal) + (r.tglOpname ? `<span class="sub">opname ${tgl(r.tglOpname)}</span>` : ""), "n"], ["Masuk", r => r.masuk === undefined ? "–" : num(r.masuk), "n"], ["Keluar", r => r.keluar === undefined ? "–" : num(r.keluar), "n"],
+    ["Stok akhir", r => `<b>${num(r.stok)}</b> <span class="redup kecil">${h(r.satuan)}</span>`, "n"], ["Minimum", r => num(r.stokMin), "n"], ["Status", r => lencana(statusStok(r))],
     ...(boleh(2) ? [["", r => `<button class="polos" data-a="ubahBarang" data-k="${h(r.kode)}">Ubah</button>`, "n"]] : [])], pot,
     S.barang.length ? "Tidak ada barang yang cocok dengan pencarian." : "Belum ada barang. Tambah satu per satu atau impor dari Excel.") +
     (d.length > pot.length ? `<div class="isi-panel"><button class="polos" data-a="semuaBarang">Tampilkan semua ${d.length} barang</button></div>` : "");
@@ -415,7 +417,7 @@ function dialogBarang(b) {
     ${isian("Kode barang", "kode", b.kode, baru ? 'placeholder="Kosongkan untuk otomatis" maxlength="40"' : "readonly")}
     ${isian("Nama barang", "nama", b.nama, 'required maxlength="150"')}
     ${isian("Kategori", "kategori", b.kategori, 'list="dk" maxlength="60"')}${isian("Satuan", "satuan", b.satuan, 'list="ds" required maxlength="20"')}
-    ${isian("Lokasi / rak", "lokasi", b.lokasi, 'maxlength="60"')}${isian("Stok awal", "stokAwal", b.stokAwal, 'type="number" min="0" step="any" inputmode="decimal"')}
+    ${isian("Lokasi / rak", "lokasi", b.lokasi, 'maxlength="60"')}${b.tglOpname ? isian("Stok awal (dari opname)", "", num(b.awal), "disabled") + `<input type="hidden" name="stokAwal" value="${h(b.stokAwal)}">` : isian("Stok awal", "stokAwal", b.stokAwal, 'type="number" min="0" step="any" inputmode="decimal"')}
     ${isian("Stok minimum", "stokMin", b.stokMin, 'type="number" min="0" step="any" inputmode="decimal"')}${isian("Catatan", "catatan", b.catatan, 'maxlength="300"')}</div>
     ${baru ? "" : `<label class="cek"><input type="checkbox" name="aktif" value="Ya"${b.aktif !== "Tidak" ? " checked" : ""}>Aktif (muncul di pilihan transaksi)</label>
       ${boleh(3) ? `<div><button type="button" class="polos merah" data-a="hapusBarang" data-k="${h(b.kode)}">Hapus barang ini</button></div>` : ""}`}
@@ -621,7 +623,7 @@ const drafOpname = () => { const s = simpanan.ambil("opname") || {}; return S.op
 const jumlahOpn = () => Object.values(S.opn.isi).filter(x => x.fisik !== "" && x.fisik !== undefined).length;
 function halOpname() {
   const o = drafOpname();
-  $("#isi").innerHTML = kepala("Stock Opname", "Isi stok fisik hasil hitungan. Barang yang tidak diisi tidak berubah. Isian tersimpan sementara di perangkat ini sampai Anda menyimpannya.") +
+  $("#isi").innerHTML = kepala("Stock Opname", "Isi stok fisik hasil hitungan. Setelah disimpan, stok fisik menjadi stok awal baru. Barang yang tidak diisi tidak berubah. Isian tersimpan sementara di perangkat ini sampai Anda menyimpannya.") +
   (boleh(2) ? `<div class="saring"><label class="isi">Tanggal opname<input type="date" id="tglO" value="${o.tanggal}" max="${S.hariIni}"></label>
     <input class="cari" type="search" data-o="q" placeholder="Cari kode, nama, atau lokasi" aria-label="Cari barang" value="${h(O.q)}">
     <select data-o="kat" aria-label="Kategori">${pilihan([["", "Semua kategori"], ...kategoriAda().map(k => [k, k])], O.kat)}</select>
@@ -714,7 +716,7 @@ const A = {
   hapusBarang: b => { const x = S.peta[b.dataset.k]; dlg.close(); konfirmasi("Hapus barang?", `${x.nama} (${x.kode}) akan dihapus dari Data Barang.`, "Hapus barang", async () => { await api("hapusBarang", { kode: x.kode }); pesan("Barang dihapus."); halBarang(); }); },
   impor: () => dialogImpor(),
   contohExcel: b => kerjakan(b, () => unduhExcel("contoh-impor-barang.xlsx", [["Data Barang", [KOL_IMPOR.map(k => k[1]), ["AKS-001", "Kancing Kemeja 18L Putih", "Aksesoris", "gross", "Rak A1", 50, 10, ""], ["AKS-002", "Resleting YKK 20 cm Hitam", "Aksesoris", "pcs", "Rak A2", 1200, 300, ""]]]])),
-  unduhBarang: b => kerjakan(b, () => unduhExcel(`data-barang-${S.hariIni}.xlsx`, [["Data Barang", lembar("", [["Kode", "kode"], ["Nama Barang", "nama"], ["Kategori", "kategori"], ["Satuan", "satuan"], ["Lokasi / Rak", "lokasi"], ["Stok Saat Ini", "stok"], ["Stok Minimum", "stokMin"], ["Status", r => statusStok(r)[1]], ["Catatan", "catatan"]], S.barang)[1]]])),
+  unduhBarang: b => kerjakan(b, () => unduhExcel(`data-barang-${S.hariIni}.xlsx`, [["Data Barang", lembar("", [["Kode", "kode"], ["Nama Barang", "nama"], ["Kategori", "kategori"], ["Satuan", "satuan"], ["Lokasi / Rak", "lokasi"], ["Stok Awal", r => r.awal ?? r.stokAwal], ["Masuk", r => r.masuk ?? ""], ["Keluar", r => r.keluar ?? ""], ["Stok Akhir", "stok"], ["Stok Minimum", "stokMin"], ["Status", r => statusStok(r)[1]], ["Opname Terakhir", r => r.tglOpname || ""], ["Catatan", "catatan"]], S.barang)[1]]])),
   tambahBaris: () => tambahBaris(),
   hapusBaris: b => { const d = Ed.draf; d.baris.splice(+b.dataset.i, 1); if (!d.baris.length) d.baris.push(barisKosong()); gambarEditor(Ed); },
   simpanMutasi: b => kerjakan(b, async () => {
@@ -747,9 +749,9 @@ const A = {
     const o = S.opn, baris = Object.entries(o.isi).filter(([k, x]) => (x.fisik ?? "") !== "" && S.peta[k]).map(([kode, x]) => ({ kode, fisik: Number(x.fisik), sistem: O.stok[kode] || 0, catatan: x.catatan || "" }));
     if (!baris.length) return pesan("Belum ada stok fisik yang diisi.", true);
     const beda = baris.filter(x => bulat(x.fisik - x.sistem)).length;
-    konfirmasi("Simpan stock opname?", `${baris.length} barang dihitung, ${beda} berselisih. Stok sistem akan disesuaikan dengan stok fisik per ${tgl(o.tanggal)}.`, "Simpan opname", async () => {
+    konfirmasi("Simpan stock opname?", `${baris.length} barang dihitung, ${beda} berselisih. Stok fisik per ${tgl(o.tanggal)} menjadi stok awal baru, lalu Masuk dan Keluar dihitung lagi dari nol.`, "Simpan opname", async () => {
       let r; try { r = await api("simpanOpname", { tanggal: o.tanggal, baris }, o.id); } catch (e) { if (e.kode === "STOK_BERUBAH") muatStokOpname(); throw e; }
-      S.opn = null; simpanan.taruh("opname", null); if (o.tanggal < S.rentang.dari) S.rentang.dari = o.tanggal; setelahSimpan(r, "Stock opname tersimpan, stok sudah disesuaikan."); if (halAktif() === "opname") tampil();
+      S.opn = null; simpanan.taruh("opname", null); if (o.tanggal < S.rentang.dari) S.rentang.dari = o.tanggal; setelahSimpan(r, "Stock opname tersimpan dan menjadi stok awal baru."); if (halAktif() === "opname") tampil();
     }, false);
   },
   tab: b => { S.lapTab = b.dataset.t; isiLaporan(); },
